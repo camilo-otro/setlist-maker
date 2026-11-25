@@ -9,12 +9,13 @@ import {
 import { EmptyState, PageHeader } from '@setlist/ui';
 import { Lightbulb, MessageCircle, Plus } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
-import { useLocation, useNavigate } from 'react-router';
+import { useLocation, useNavigate, useParams } from 'react-router';
 import { LibraryTabs } from '../library/LibraryTabs';
 import { useMembership } from '../sharing/MembershipProvider';
 import { useSync } from '../sharing/SyncProvider';
 import { useBandRows } from '../storage/useBandRows';
 import { averageLabel } from './format';
+import { suggestionPath } from './links';
 import { SuggestDialog } from './SuggestDialog';
 import { SuggestionDetail } from './SuggestionDetail';
 import { useSuggestions } from './useSuggestions';
@@ -28,18 +29,23 @@ const FILTERS: { status: SuggestionStatus; label: string }[] = [
 /**
  * Sugerencias (#89): songs owners and editors propose for the repertorio, to hear, vote on and
  * discuss, then add or archive. Open ones waiting for your vote come first. Inside Repertorio,
- * next to the band's songs.
+ * next to the band's songs. The open suggestion is in the address (`/library/suggestions/<id>`),
+ * so a link can send bandmates straight to it.
  */
 export function SuggestionsPage() {
   const { suggestions, comments, summaries, awaiting, error, reload } = useSuggestions();
   const songs = useBandRows('songs');
   const { canEdit, me, members } = useMembership();
   const shared = useSync()?.shared ?? false;
-  const [filter, setFilter] = useState<SuggestionStatus>('open');
-  const [selectedId, setSelectedId] = useState<string | undefined>(undefined);
-  // Canciones sends here to suggest a song (#89): the dialog opens straight away.
   const location = useLocation();
   const navigate = useNavigate();
+  const { suggestionId: selectedId } = useParams();
+  const open = (id: string | undefined) =>
+    void navigate(id ? suggestionPath(id) : '/library/suggestions');
+  // Until someone picks a filter, it follows the open suggestion, so a link to an added or
+  // archived one shows it among its own.
+  const [picked, setPicked] = useState<SuggestionStatus | null>(null);
+  // Canciones sends here to suggest a song (#89): the dialog opens straight away.
   const sentToSuggest = (location.state as { suggest?: boolean } | null)?.suggest === true;
   const [suggesting, setSuggesting] = useState(sentToSuggest);
   useEffect(() => {
@@ -48,6 +54,8 @@ export function SuggestionsPage() {
   }, [sentToSuggest, navigate, location.pathname]);
 
   const live = useMemo(() => (suggestions ?? []).filter((s) => !s.deletedAt), [suggestions]);
+  const selected = useMemo(() => live.find((s) => s.id === selectedId), [live, selectedId]);
+  const filter: SuggestionStatus = picked ?? selected?.status ?? 'open';
   const visible = useMemo(
     () =>
       orderSuggestions(
@@ -64,7 +72,6 @@ export function SuggestionsPage() {
     }
     return counts;
   }, [comments]);
-  const selected = live.find((s) => s.id === selectedId);
   const canSuggest = shared && canEdit && me !== null;
 
   const header = (
@@ -132,13 +139,18 @@ export function SuggestionsPage() {
                 type="button"
                 className="chip"
                 aria-pressed={filter === status}
-                onClick={() => setFilter(status)}
+                onClick={() => setPicked(status)}
               >
                 {label} <span className="chip__count">{count(status)}</span>
               </button>
             ))}
           </div>
 
+          {selectedId && !selected && (
+            <p className="muted suggestion-list__empty" role="status">
+              Esa sugerencia no está: la eliminaron, o aún no llega a este dispositivo.
+            </p>
+          )}
           {visible.length === 0 ? (
             <p className="muted suggestion-list__empty">
               {filter === 'open'
@@ -166,7 +178,7 @@ export function SuggestionsPage() {
                   comments={commentCounts.get(s.id) ?? 0}
                   by={membersById.get(s.suggestedBy)?.displayName ?? null}
                   selected={s.id === selectedId}
-                  onOpen={() => setSelectedId(s.id)}
+                  onOpen={() => open(s.id)}
                 />
               ))}
             </ul>
@@ -188,7 +200,7 @@ export function SuggestionsPage() {
               reload();
               songs.reload();
             }}
-            onClose={() => setSelectedId(undefined)}
+            onClose={() => open(undefined)}
           />
         )}
       </div>
@@ -201,8 +213,8 @@ export function SuggestionsPage() {
           onClose={() => setSuggesting(false)}
           onSuggested={(suggestion) => {
             reload();
-            setFilter('open');
-            setSelectedId(suggestion.id);
+            setPicked('open');
+            open(suggestion.id);
           }}
         />
       )}

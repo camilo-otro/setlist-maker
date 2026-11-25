@@ -45,13 +45,20 @@ const HEY_JUDE: CatalogTrack = {
  * has suggested Wonderwall and voted it 5 stars, and commented.
  */
 async function setup(
-  { myRole = 'editor', shared = true, bandmates = 0, path = '/library/suggestions' } = {} as {
+  {
+    myRole = 'editor',
+    shared = true,
+    bandmates = 0,
+    path = '/library/suggestions',
+    wonderwallStatus = 'open',
+  } = {} as {
     myRole?: MemberRole;
     shared?: boolean;
-    /** Where the app opens. */
+    /** Where the app opens; `:wonderwall` stands for Wonderwall's ID. */
     path?: string;
     /** More editors, who haven't voted. */
     bandmates?: number;
+    wonderwallStatus?: 'open' | 'accepted' | 'archived';
   },
 ) {
   const repository = createMemoryRepository();
@@ -74,6 +81,7 @@ async function setup(
     spotifyId: '7ygpwy2qP3NbrxVkHvUhXY',
     youtubeId: '6hzrDeceEKc',
     note: 'Para el encore',
+    status: wonderwallStatus,
   });
   await repository.suggestionVotes.create({
     bandId: band.id,
@@ -117,7 +125,7 @@ async function setup(
     <WorkspaceContextProvider workspace={workspace}>
       <SyncProvider>
         <MembershipProvider>
-          <MemoryRouter initialEntries={[path]}>
+          <MemoryRouter initialEntries={[path.replace(':wonderwall', wonderwall.id)]}>
             <AppRoutes />
           </MemoryRouter>
         </MembershipProvider>
@@ -135,6 +143,39 @@ const rowTexts = () =>
     .map((b) => b.textContent);
 
 describe('Sugerencias', () => {
+  it('opens a suggestion from its link, and copies the link to send it', async () => {
+    const { user, wonderwall } = await setup({ path: '/library/suggestions/:wonderwall' });
+    expect(await screen.findByRole('heading', { name: 'Wonderwall' })).toBeTruthy();
+
+    await user.click(detail().getByRole('button', { name: 'Copiar enlace' }));
+    expect(await navigator.clipboard.readText()).toBe(
+      `${location.origin}${location.pathname}#/library/suggestions/${wonderwall.id}`,
+    );
+    expect(detail().getByRole('button', { name: 'Enlace copiado' })).toBeTruthy();
+
+    // Closing goes back to the list, and opening a row comes back to it.
+    await user.click(detail().getByRole('button', { name: 'Cerrar' }));
+    expect(screen.queryByRole('heading', { name: 'Wonderwall' })).toBeNull();
+    await user.click(screen.getByRole('button', { name: /Wonderwall/ }));
+    expect(await screen.findByRole('heading', { name: 'Wonderwall' })).toBeTruthy();
+  });
+
+  it('shows a linked suggestion among its own, and says when it is not there', async () => {
+    await setup({ path: '/library/suggestions/:wonderwall', wonderwallStatus: 'archived' });
+    expect(await screen.findByRole('heading', { name: 'Wonderwall' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /^Archivadas/ }).getAttribute('aria-pressed')).toBe(
+      'true',
+    );
+    cleanup();
+
+    await setup({ path: '/library/suggestions/0193a000-0000-7000-8000-000000000000' });
+    expect(
+      await screen.findByText(
+        'Esa sugerencia no está: la eliminaron, o aún no llega a este dispositivo.',
+      ),
+    ).toBeTruthy();
+  });
+
   it('waits for the band to be shared', async () => {
     await setup({ shared: false });
     expect(await screen.findByText('Sugerencias en banda')).toBeTruthy();

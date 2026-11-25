@@ -3089,3 +3089,14 @@ body {
 .song-form__link {
   justify-self: start;
 }
+
+/* A suggestion's link, to send bandmates straight to it. */
+.suggestion-detail__share {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.suggestion-detail__share .sm-input {
+  flex: 1 1 100%;
+}
