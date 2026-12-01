@@ -30,6 +30,7 @@ const entry = (id: string, position: string, values: Partial<SetEntry>): SetEntr
   keyOverride: null,
   tempoOverride: null,
   notes: null,
+  rehearseFirst: false,
   ...values,
 });
 const songs = new Map([

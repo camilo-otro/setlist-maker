@@ -25,6 +25,7 @@ export function AppRoutes() {
         <Route index element={<Navigate to="/library" replace />} />
         <Route path="library" element={<LibraryPage />} />
         <Route path="library/suggestions" element={<SuggestionsPage />} />
+        <Route path="library/suggestions/:suggestionId" element={<SuggestionsPage />} />
         <Route path="gigs" element={<GigsPage />} />
         <Route path="gigs/:gigId" element={<GigSetlistPage />} />
         <Route path="venues" element={<VenuesPage />} />

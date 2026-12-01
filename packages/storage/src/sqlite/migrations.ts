@@ -237,6 +237,13 @@ export const MIGRATIONS: readonly Migration[] = [
     name: 'Add when a song was last played before the app',
     statements: [`ALTER TABLE "songs" ADD COLUMN "last_played_on" TEXT`],
   },
+  {
+    version: 10,
+    name: 'Add the flag for setlist songs to rehearse first',
+    statements: [
+      `ALTER TABLE "set_entries" ADD COLUMN "rehearse_first" INTEGER NOT NULL DEFAULT 0`,
+    ],
+  },
 ];
 
 /**

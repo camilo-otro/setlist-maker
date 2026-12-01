@@ -12,12 +12,13 @@ import {
   type VoteSummary,
 } from '@setlist/core';
 import { addSuggestionToRepertorio, castVote } from '@setlist/storage';
-import { Archive, ListPlus, Pencil, Play, RotateCcw, Trash2, X } from 'lucide-react';
+import { Archive, Check, Link2, ListPlus, Pencil, Play, RotateCcw, Trash2, X } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { Stars } from '../components/Stars';
 import { SpotifyLink, YoutubeLink } from '../components/SpotifyLink';
 import { useWorkspace } from '../storage/WorkspaceProvider';
 import { averageLabel } from './format';
+import { suggestionLink } from './links';
 
 /** Why "Agregar al repertorio" is off: the band decides (#89), by votes and their average. */
 function addRuleHint(readiness: AddReadiness, voters: number): string {
@@ -27,6 +28,47 @@ function addRuleHint(readiness: AddReadiness, voters: number): string {
     readiness.votesMissing === 1 ? 'Falta 1 voto' : `Faltan ${readiness.votesMissing} votos`;
   const half = voters > 0 ? ` (${readiness.votesNeeded} de ${voters})` : '';
   return `Para agregarla, tiene que votar al menos la mitad de la banda${half} y ${average}. ${missing}.`;
+}
+
+/**
+ * Copies a link to the suggestion, to send bandmates straight to it (in WhatsApp, say). If the
+ * device won't copy, the link shows instead, to copy by hand.
+ */
+function CopyLink({ suggestionId }: { suggestionId: string }) {
+  const { platform } = useWorkspace();
+  const [state, setState] = useState<'idle' | 'copied' | 'manual'>('idle');
+  const link = suggestionLink(suggestionId, platform);
+
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(link);
+      setState('copied');
+    } catch {
+      setState('manual');
+    }
+  }
+
+  return (
+    <div className="suggestion-detail__share">
+      <button type="button" className="sm-button" onClick={() => void copy()}>
+        {state === 'copied' ? (
+          <Check size={14} aria-hidden="true" />
+        ) : (
+          <Link2 size={14} aria-hidden="true" />
+        )}
+        {state === 'copied' ? 'Enlace copiado' : 'Copiar enlace'}
+      </button>
+      {state === 'manual' && (
+        <input
+          className="sm-input"
+          readOnly
+          aria-label="Enlace a esta sugerencia"
+          value={link}
+          onFocus={(event) => event.target.select()}
+        />
+      )}
+    </div>
+  );
 }
 
 const when = (timestamp: string) => {
@@ -145,6 +187,7 @@ export function SuggestionDetail({
         Sugerida por {nameOf(suggestion.suggestedBy)} el{' '}
         {formatDate(new Date(suggestion.createdAt))}
       </p>
+      <CopyLink suggestionId={suggestion.id} />
       {suggestion.note && <p className="song-detail__notes">{suggestion.note}</p>}
 
       {(suggestion.spotifyId || suggestion.youtubeId) && (

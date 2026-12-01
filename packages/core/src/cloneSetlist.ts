@@ -19,6 +19,7 @@ export const DEFAULT_CLONE_OPTIONS: CloneOptions = {
 };
 
 type BlockCopy = Pick<SetBlock, 'name' | 'position' | 'targetDurationSec'>;
+// Songs flagged to rehearse first stay with their gig: the copy starts without flags.
 type EntryCopy = Pick<
   SetEntry,
   | 'position'

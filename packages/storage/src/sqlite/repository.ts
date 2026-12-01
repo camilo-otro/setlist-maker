@@ -22,7 +22,7 @@ import type { SqlDriver, SqlRow, SqlValue } from './driver';
 import { migrate } from './migrations';
 
 /** Fields stored as INTEGER 0/1. */
-const BOOLEAN_FIELDS = new Set(['isOriginal', 'isTemplate', 'segueToNext']);
+const BOOLEAN_FIELDS = new Set(['isOriginal', 'isTemplate', 'segueToNext', 'rehearseFirst']);
 /** Fields stored as JSON text. */
 const JSON_FIELDS = new Set(['tags', 'missingTags', 'changes']);
 

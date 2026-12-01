@@ -375,8 +375,8 @@ export function GigSetlistPage() {
       {rehearsing && songHistory ? (
         <>
           <p className="muted setlist-view__note">
-            Primero las que nunca se han tocado y las que hace rato no se tocan. El orden del toque
-            no cambia.
+            Primero las marcadas para repasar, luego las que nunca se han tocado, las que hace rato
+            no se tocan y las menos tocadas. El orden del toque no cambia.
           </p>
           <RehearsalList
             blocks={blocks}
@@ -386,6 +386,22 @@ export function GigSetlistPage() {
             openEntryId={openEntryId}
             onToggleEntry={toggleEntry}
             onEditSong={canEdit ? (song, link) => setEditingSong({ song, link }) : undefined}
+            onToggleRehearseFirst={
+              canEdit
+                ? (entry) => {
+                    const title = songsById.get(entry.songId ?? '')?.title ?? 'canción';
+                    void history.run(
+                      changes.updateEntry(
+                        entry.rehearseFirst
+                          ? `quitar ${title} de repasar primero`
+                          : `repasar primero ${title}`,
+                        entry,
+                        { rehearseFirst: !entry.rehearseFirst },
+                      ),
+                    );
+                  }
+                : undefined
+            }
           />
         </>
       ) : (

@@ -12,8 +12,9 @@ export interface RehearsalItem {
 }
 
 /**
- * A gig's songs in the order worth rehearsing them: never played at a gig first, then not played
- * in a while (longest ago first), then the rest in the gig's order. Breaks, notes and deleted
+ * A gig's songs in the order worth rehearsing them: the ones flagged to rehearse first, then
+ * never played at a gig, then not played in a while (longest ago first), then the rest, least
+ * played first. Flagged songs keep that same order among themselves. Breaks, notes and deleted
  * songs are left out; numbers in `place` count songs only, as the sets do.
  */
 export function rehearsalOrder(
@@ -31,7 +32,17 @@ export function rehearsalOrder(
       return [{ id: song.id, entry, song, place: `${block.name} · ${number}` }];
     });
   });
-  return sortByHistory(items, history.stats, 'to-review', history.today, history.lastPlayed);
+  const sorted = sortByHistory(
+    items,
+    history.stats,
+    'to-review',
+    history.today,
+    history.lastPlayed,
+  );
+  return [
+    ...sorted.filter(({ entry }) => entry.rehearseFirst),
+    ...sorted.filter(({ entry }) => !entry.rehearseFirst),
+  ];
 }
 
 /**

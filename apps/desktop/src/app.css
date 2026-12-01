@@ -3089,3 +3089,36 @@ body {
 .song-form__link {
   justify-self: start;
 }
+
+/* A suggestion's link, to send bandmates straight to it. */
+.suggestion-detail__share {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.suggestion-detail__share .sm-input {
+  flex: 1 1 100%;
+}
+
+/* Songs flagged to rehearse first, in the rehearsal order: a flag owners and editors toggle,
+   and a mark viewers see. */
+.rehearsal-list__flag {
+  align-self: center;
+  margin-left: auto;
+  color: var(--sm-text-muted);
+}
+
+.rehearsal-list__flag--on {
+  color: var(--sm-danger);
+}
+
+.rehearsal-list__flag--on svg {
+  fill: currentColor;
+}
+
+.history-mark--flagged {
+  border: 1px solid var(--sm-danger);
+  background: transparent;
+  color: var(--sm-danger);
+}

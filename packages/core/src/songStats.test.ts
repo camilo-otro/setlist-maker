@@ -129,6 +129,17 @@ describe('sortByHistory', () => {
     ]);
   });
 
+  it('puts the rest least played first, keeping ties in the order they came', () => {
+    // b was played 4 times and a 3, both recently. One more play of a makes them tie, at 4.
+    const list = ['b', 'a'].map((id) => ({ id }));
+    expect(ids(sortByHistory(list, stats, 'to-review', TODAY))).toEqual(['a', 'b']);
+    const twice = songStatistics(
+      [...performances, ...play('g3', '2026-10-10', 'Encore', ['a'])],
+      gigs,
+    );
+    expect(ids(sortByHistory(list, twice, 'to-review', TODAY))).toEqual(['b', 'a']);
+  });
+
   it('counts dates set by hand for before the app', () => {
     // "never" was played last month, before the app; c's gig on 4 jul beats its older date.
     const lastPlayed = lastPlayedDates(stats, [
@@ -136,11 +147,12 @@ describe('sortByHistory', () => {
       { id: 'c', lastPlayedOn: '2025-01-01', deletedAt: null },
     ]);
     expect(lastPlayed.get('c')).toBe('2026-07-04');
+    // Played only before the app, "never" counts no gigs, so it's the least played of the rest.
     expect(ids(sortByHistory(songs, stats, 'to-review', TODAY, lastPlayed))).toEqual([
       'c',
+      'never',
       'a',
       'b',
-      'never',
     ]);
     expect(ids(sortByHistory(songs, stats, 'longest-ago', TODAY, lastPlayed))).toEqual([
       'c',

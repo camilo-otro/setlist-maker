@@ -80,6 +80,22 @@ describe('describeChange', () => {
     ],
     [
       logged({
+        tableName: 'set_entries',
+        action: 'change',
+        changes: { rehearse_first: { old: false, new: true } },
+      }),
+      'marcó Basurita para repasar primero',
+    ],
+    [
+      logged({
+        tableName: 'set_entries',
+        action: 'change',
+        changes: { rehearse_first: { old: true, new: false } },
+      }),
+      'quitó Basurita de repasar primero',
+    ],
+    [
+      logged({
         tableName: 'set_blocks',
         action: 'change',
         rowId: ENCORE,

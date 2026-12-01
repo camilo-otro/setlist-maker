@@ -1,4 +1,5 @@
 import type { SetEntry, Song } from '@setlist/core';
+import { Flag } from 'lucide-react';
 import { HistoryMarks } from './HistoryMarks';
 import { rehearsalOrder } from './rehearsal';
 import { historyHint, type SongHistory } from './songHistory';
@@ -6,10 +7,11 @@ import { SongPanel, songPanelId } from './SongPanel';
 import type { BlockWithEntries } from './useGigSetlist';
 
 /**
- * A gig's songs in the order worth rehearsing them: never played at a gig first, then not played
- * in a while (longest ago first), then the rest in the gig's order. Only a way of looking at the
+ * A gig's songs in the order worth rehearsing them (see `rehearsalOrder`): flagged ones first,
+ * then never played, not played in a while, and least played. Only a way of looking at the
  * setlist, for rehearsals: its own order is unchanged. Breaks, notes and deleted songs are left
- * out. Like the setlist, a song opens to show its notes and player, one at a time.
+ * out. Like the setlist, a song opens to show its notes and player, one at a time. Owners and
+ * editors flag songs that need the most practice; the flags belong to this gig.
  */
 export function RehearsalList({
   blocks,
@@ -19,6 +21,7 @@ export function RehearsalList({
   openEntryId = null,
   onToggleEntry,
   onEditSong,
+  onToggleRehearseFirst,
 }: {
   blocks: readonly BlockWithEntries[];
   songsById: ReadonlyMap<string, Song>;
@@ -29,6 +32,8 @@ export function RehearsalList({
   onToggleEntry?: (entry: SetEntry) => void;
   /** Opens the song's own form; left out for viewers. */
   onEditSong?: (song: Song, link?: boolean) => void;
+  /** Flags or unflags a song to rehearse first; left out for viewers, who only see the flags. */
+  onToggleRehearseFirst?: (entry: SetEntry) => void;
 }) {
   const sorted = rehearsalOrder(blocks, songsById, history);
 
@@ -49,6 +54,9 @@ export function RehearsalList({
             <span className="rehearsal-list__history">
               {hint.text && <span className="muted">{hint.text}</span>}
               <HistoryMarks hint={hint} />
+              {entry.rehearseFirst && !onToggleRehearseFirst && (
+                <span className="history-mark history-mark--flagged">Repasar primero</span>
+              )}
             </span>
           </>
         );
@@ -76,6 +84,22 @@ export function RehearsalList({
             <span className="rehearsal-list__facts">
               {[key, tempo !== null && `${tempo} bpm`].filter(Boolean).join(' · ')}
             </span>
+            {onToggleRehearseFirst && (
+              <button
+                type="button"
+                className={
+                  entry.rehearseFirst
+                    ? 'icon-button rehearsal-list__flag rehearsal-list__flag--on'
+                    : 'icon-button rehearsal-list__flag'
+                }
+                aria-pressed={entry.rehearseFirst}
+                aria-label={`Repasar primero: ${song.title}`}
+                title={entry.rehearseFirst ? 'Quitar de repasar primero' : 'Repasar primero'}
+                onClick={() => onToggleRehearseFirst(entry)}
+              >
+                <Flag size={16} aria-hidden="true" />
+              </button>
+            )}
             {open && (
               <SongPanel
                 entry={entry}

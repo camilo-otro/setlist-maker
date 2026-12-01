@@ -7,6 +7,7 @@ const FIELD_NAMES: Record<string, string> = {
   tempoOverride: 'el tempo',
   segueToNext: 'el enlace',
   notes: 'las notas',
+  rehearseFirst: 'la marca de repasar primero',
   label: 'el texto',
   setBlockId: 'el lugar',
   position: 'el lugar',
