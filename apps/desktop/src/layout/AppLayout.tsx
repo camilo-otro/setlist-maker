@@ -9,7 +9,8 @@ import {
   Users,
 } from 'lucide-react';
 import { useState } from 'react';
-import { NavLink, Outlet } from 'react-router';
+import { NavLink, Outlet, useMatch, useNavigate } from 'react-router';
+import { Welcome, welcomeSkipped } from '../onboarding/Welcome';
 import { useWorkspace } from '../storage/WorkspaceProvider';
 import { useMembership } from '../sharing/MembershipProvider';
 import { BandNameDialog } from './BandNameDialog';
@@ -29,9 +30,26 @@ export const NAV_ITEMS = [
 ] as const;
 
 export function AppLayout() {
-  const { band, persistent, storageNote, renameBand } = useWorkspace();
+  const { band, persistent, storageNote, renameBand, fresh, sharing } = useWorkspace();
   const [renaming, setRenaming] = useState(false);
   const { isOwner } = useMembership();
+  const join = useMatch('/join/:token');
+  const navigate = useNavigate();
+  // A first launch welcomes the user instead (see Welcome), unless they chose to skip it before.
+  const [welcome, setWelcome] = useState(() => Boolean(fresh && sharing) && !welcomeSkipped());
+
+  if (welcome) {
+    return (
+      <Welcome
+        joinLink={join?.params.token}
+        onFinish={() => {
+          setWelcome(false);
+          void navigate('/library', { replace: true });
+        }}
+        onSkip={() => setWelcome(false)}
+      />
+    );
+  }
 
   return (
     <div className="app-layout">

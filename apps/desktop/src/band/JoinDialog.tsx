@@ -1,8 +1,8 @@
 import { InviteError, inviteTokenFromLink, type InvitePreview } from '@setlist/storage';
 import { useEffect, useState, type FormEvent } from 'react';
 import { Field, inputProps } from '../components/forms';
-import { Modal } from '../components/Modal';
 import type { Sharing } from '../sharing/sharing';
+import { modalFrame, type Frame } from './frame';
 
 type Step =
   | { kind: 'paste' }
@@ -17,16 +17,23 @@ const CLOSED_TEXT = {
 } as const;
 
 /** Joins a band from an invite link pasted in: shows what it offers, asks for a name, joins. */
-export function JoinDialog({
+export function JoinForm({
   sharing,
   initialLink = '',
-  onClose,
+  frame,
+  inBand = true,
+  onCancel,
+  cancelLabel = 'Cancelar',
   onJoined,
 }: {
   sharing: Sharing;
   /** An invite link or token to check straight away, e.g. from a link opened on a phone. */
   initialLink?: string;
-  onClose: () => void;
+  frame: Frame;
+  /** Whether this device already has a band of its own, which joining leaves on the device. */
+  inBand?: boolean;
+  onCancel: () => void;
+  cancelLabel?: string;
   /** Called after joining, to open the app on the band. */
   onJoined: (bandId: string) => void;
 }) {
@@ -95,16 +102,18 @@ export function JoinDialog({
   }
 
   if (step.kind === 'joined') {
-    return (
-      <Modal title={`Te damos la bienvenida a ${step.band}`} onClose={onClose} busy>
-        <p role="status">Abriendo la banda…</p>
-      </Modal>
-    );
+    return frame({
+      title: `Te damos la bienvenida a ${step.band}`,
+      busy: true,
+      children: <p role="status">Abriendo la banda…</p>,
+    });
   }
 
-  return (
-    <Modal title="Unirse a una banda" onClose={onClose} busy={busy}>
-      {step.kind === 'paste' ? (
+  return frame({
+    title: step.kind === 'confirm' ? `Únete a ${step.invite.band}` : 'Unirse a una banda',
+    busy,
+    children:
+      step.kind === 'paste' ? (
         <form className="form-grid" onSubmit={check} noValidate>
           <Field id="join-link" label="Enlace de invitación" error={error} wide>
             <input
@@ -116,8 +125,8 @@ export function JoinDialog({
             />
           </Field>
           <div className="modal__actions form-grid__wide">
-            <button type="button" className="sm-button" onClick={onClose} disabled={busy}>
-              Cancelar
+            <button type="button" className="sm-button" onClick={onCancel} disabled={busy}>
+              {cancelLabel}
             </button>
             <button type="submit" className="sm-button sm-button--primary" disabled={busy}>
               {busy ? 'Verificando…' : 'Continuar'}
@@ -141,19 +150,27 @@ export function JoinDialog({
             />
           </Field>
           <p className="muted form-grid__wide">
-            Luego la app se abre en {step.invite.band}. Tu banda actual se queda en este
-            dispositivo.
+            Luego la app se abre en {step.invite.band}.
+            {inBand && ' Lo que tienes ahora en la app no se borra de este dispositivo.'}
           </p>
           <div className="modal__actions form-grid__wide">
-            <button type="button" className="sm-button" onClick={onClose} disabled={busy}>
-              Cancelar
+            <button type="button" className="sm-button" onClick={onCancel} disabled={busy}>
+              {cancelLabel}
             </button>
             <button type="submit" className="sm-button sm-button--primary" disabled={busy}>
               {busy ? 'Uniéndote…' : `Unirse a ${step.invite.band}`}
             </button>
           </div>
         </form>
-      )}
-    </Modal>
-  );
+      ),
+  });
+}
+
+export function JoinDialog({
+  onClose,
+  ...props
+}: Omit<Parameters<typeof JoinForm>[0], 'frame' | 'onCancel' | 'cancelLabel' | 'inBand'> & {
+  onClose: () => void;
+}) {
+  return <JoinForm {...props} frame={modalFrame(onClose)} onCancel={onClose} />;
 }

@@ -251,8 +251,45 @@ describe('Invites', () => {
 
   it("isn't offered to editors", async () => {
     await setup({ myRole: 'editor' });
-    await screen.findByRole('button', { name: 'Unirse a una banda' });
+    await screen.findByText('Dave');
     expect(screen.queryByRole('button', { name: 'Invitar' })).toBeNull();
+  });
+
+  it('puts a band that isn’t online yet online first, asking for your name', async () => {
+    const calls: string[] = [];
+    let signedIn: { userId: string; displayName: string } | null = null;
+    const { identity } = accountIdentity({ email: null });
+    const { band, user } = await setup({
+      shared: false,
+      overrides: {
+        identity: { ...identity, current: async () => signedIn },
+        share: async (displayName) => {
+          signedIn = { userId: ME, displayName };
+          calls.push(`share as ${displayName}`);
+        },
+        invites: {
+          pending: async () => [],
+          create: async (bandId, options) => {
+            calls.push(`invite ${bandId} ${JSON.stringify(options)}`);
+            return INVITE;
+          },
+          revoke: async () => {},
+        },
+      },
+    });
+    expect(await screen.findByText(/Usa Invitar para mandarle a la banda un enlace/)).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Invitar' }));
+    expect(screen.getByLabelText<HTMLSelectElement>('Se puede usar').value).toBe('10');
+    await user.type(await screen.findByLabelText('Tu nombre'), 'Camilo');
+    await user.click(screen.getByRole('button', { name: 'Crear enlace' }));
+
+    expect((await screen.findByLabelText<HTMLInputElement>('Enlace de invitación')).value).toBe(
+      INVITE.url,
+    );
+    expect(calls).toEqual([
+      'share as Camilo',
+      `invite ${band.id} {"role":"editor","days":7,"maxUses":10}`,
+    ]);
   });
 });
 
@@ -365,6 +402,10 @@ describe('Your account', () => {
     const { user } = await setup({ overrides: { identity } });
     const account = within(await screen.findByRole('region', { name: 'Tu cuenta' }));
     expect(account.getByText(/solo funciona en este dispositivo/)).toBeTruthy();
+    // The band's only owner hears what's at stake.
+    expect((await account.findByText(/eres el único administrador/)).textContent).toMatch(
+      /nadie podrá administrar la banda/,
+    );
 
     await user.click(account.getByRole('button', { name: 'Agregar tu correo' }));
     await user.type(screen.getByLabelText('Correo'), 'camilo@example.com');

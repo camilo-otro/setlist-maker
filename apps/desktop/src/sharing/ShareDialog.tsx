@@ -14,7 +14,7 @@ type Step =
   | { kind: 'off' }
   | { kind: 'failed'; message: string };
 
-function failureMessage(error: unknown): string {
+export function shareFailureMessage(error: unknown): string {
   if (error instanceof AppOutdatedError) return error.message;
   if (error instanceof BandTakenError) {
     return 'Esta banda ya se comparte desde otra cuenta, así que no se puede compartir desde aquí.';
@@ -60,7 +60,7 @@ export function ShareDialog({
           (await sharing.links.active(gigId)) ?? (await sharing.links.create(bandId, gigId));
         setStep({ kind: 'ready', link, confirmOff: false });
       } catch (error) {
-        setStep({ kind: 'failed', message: failureMessage(error) });
+        setStep({ kind: 'failed', message: shareFailureMessage(error) });
       }
     },
     [sharing, bandId, gigId, requestSync],
@@ -75,7 +75,8 @@ export function ShareDialog({
         if (me) void prepare(me.displayName);
         else setStep({ kind: 'name' });
       },
-      (error: unknown) => !cancelled && setStep({ kind: 'failed', message: failureMessage(error) }),
+      (error: unknown) =>
+        !cancelled && setStep({ kind: 'failed', message: shareFailureMessage(error) }),
     );
     return () => {
       cancelled = true;
@@ -106,7 +107,7 @@ export function ShareDialog({
       await sharing.links.revoke(link.id);
       setStep({ kind: 'off' });
     } catch (error) {
-      setStep({ kind: 'failed', message: failureMessage(error) });
+      setStep({ kind: 'failed', message: shareFailureMessage(error) });
     }
   }
 
