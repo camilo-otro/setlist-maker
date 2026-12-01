@@ -136,7 +136,8 @@ export function playedHereLastTime(
 
 /**
  * How to order songs by their history in the setlist builder. `to-review` puts first what's worth
- * rehearsing: songs never played, then ones not played in a while, oldest first.
+ * rehearsing: songs never played, then ones not played in a while, oldest first, then the rest,
+ * least played at gigs first.
  */
 export type HistorySort = 'to-review' | 'most-played' | 'least-played' | 'longest-ago';
 
@@ -168,7 +169,11 @@ export function sortByHistory<T extends { id: string }>(
     if (sort === 'most-played') return times(b) - times(a);
     if (sort === 'least-played') return times(a) - times(b);
     if (sort === 'to-review') {
-      return review(a) - review(b) || (review(a) === 1 ? last(a).localeCompare(last(b)) : 0);
+      const group = review(a) - review(b);
+      if (group !== 0) return group;
+      // Not played in a while: longest ago first. The rest: least played at gigs first.
+      if (review(a) === 1) return last(a).localeCompare(last(b));
+      return review(a) === 2 ? times(a) - times(b) : 0;
     }
     return last(a).localeCompare(last(b));
   });

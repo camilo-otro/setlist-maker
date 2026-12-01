@@ -91,6 +91,13 @@ function describeEntry(entry: ChangeLogEntry, names: ChangeLogNames): string {
             : `quitó el enlace de ${what}`,
         );
       }
+      if ('rehearse_first' in changes) {
+        parts.push(
+          value(changes.rehearse_first)
+            ? `marcó ${what} para repasar primero`
+            : `quitó ${what} de repasar primero`,
+        );
+      }
       if ('notes' in changes) parts.push(`cambió las notas de ${what}`);
       if ('label' in changes) parts.push(`cambió el texto de ${what}`);
       return parts.length > 0 ? formatList(parts) : `cambió ${what}`;

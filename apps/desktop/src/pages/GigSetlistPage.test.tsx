@@ -431,6 +431,32 @@ describe('GigSetlistPage', () => {
     expect(screen.getByRole('dialog', { name: 'Editar canción' })).toBeTruthy();
   });
 
+  it('flags songs to rehearse first, at the top of the rehearsal order, undoably', async () => {
+    const { user } = await setup({ history: ['Here Without You'], date: localDateString() });
+    for (const title of ['Here Without You', 'Basurita', 'Untimed']) {
+      await user.click(library().getByRole('button', { name: `Agregar ${title}` }));
+    }
+    await waitFor(() => expect(songsIn('Set 1')).toHaveLength(3));
+    await user.click(screen.getByRole('button', { name: 'Orden de ensayo' }));
+    const order = () =>
+      [...document.querySelectorAll('.rehearsal-list__title')].map((el) => el.textContent);
+    expect(order()).toEqual(['Basurita', 'Untimed', 'Here Without You']);
+
+    const flag = (title: string) =>
+      screen.getByRole('button', { name: `Repasar primero: ${title}` });
+    await user.click(flag('Here Without You'));
+    await waitFor(() => expect(order()).toEqual(['Here Without You', 'Basurita', 'Untimed']));
+    expect(flag('Here Without You').getAttribute('aria-pressed')).toBe('true');
+
+    // Undo takes the flag off again; the gig's own order never changed.
+    await user.click(
+      screen.getByRole('button', { name: 'Deshacer: repasar primero Here Without You' }),
+    );
+    await waitFor(() => expect(order()).toEqual(['Basurita', 'Untimed', 'Here Without You']));
+    await user.click(screen.getByRole('button', { name: 'Orden del toque' }));
+    expect(songsIn('Set 1')).toEqual(['Here Without You', 'Basurita', 'Untimed']);
+  });
+
   it('shares the rehearsal order as WhatsApp text, the link keeping the gig order', async () => {
     const { user } = await setup({ history: ['Here Without You'], date: localDateString() });
     for (const title of ['Here Without You', 'Basurita', 'Untimed']) {

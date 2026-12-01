@@ -38,7 +38,8 @@ export const SetEntryKindSchema = z.enum(['song', 'break', 'note']);
 
 /**
  * One line in a set: a song, a break (optional label such as "15 min") or a note (label required).
- * Only songs can have a key or tempo for this gig, or segue into the next entry.
+ * Only songs can have a key or tempo for this gig, segue into the next entry, or be flagged to
+ * rehearse first.
  */
 export const SetEntrySchema = BandScopedSchema.extend({
   setBlockId: IdSchema,
@@ -51,6 +52,8 @@ export const SetEntrySchema = BandScopedSchema.extend({
   /** The song's tempo at this gig, when it isn't the usual one (BPM). */
   tempoOverride: nullable(TempoBpmSchema),
   notes: optionalText(1000),
+  /** Flagged to the top of the gig's rehearsal order, for songs that need the most practice. */
+  rehearseFirst: z.boolean().default(false),
 }).superRefine((entry, ctx) => {
   const fail = (field: string, message: string) =>
     ctx.addIssue({ code: 'custom', message, path: [field] });
@@ -63,6 +66,7 @@ export const SetEntrySchema = BandScopedSchema.extend({
   if (entry.keyOverride) fail('keyOverride', 'Only songs can override the key');
   if (entry.tempoOverride !== null) fail('tempoOverride', 'Only songs can override the tempo');
   if (entry.segueToNext) fail('segueToNext', 'Only songs can segue');
+  if (entry.rehearseFirst) fail('rehearseFirst', 'Only songs can be rehearsed first');
   if (entry.kind === 'note' && !entry.label) fail('label', 'Notes need a label');
 });
 
