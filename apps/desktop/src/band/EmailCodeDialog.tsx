@@ -1,8 +1,8 @@
-import { EmailCodeError } from '@setlist/storage';
-import { useState, type FormEvent } from 'react';
+import { EmailCodeError, type SignInCleanup } from '@setlist/storage';
+import { useState, type FormEvent, type ReactNode } from 'react';
 import { Field, inputProps } from '../components/forms';
-import { Modal } from '../components/Modal';
 import type { Sharing } from '../sharing/sharing';
+import { modalFrame, type Frame } from './frame';
 
 type Mode = 'add' | 'sign-in';
 
@@ -34,16 +34,24 @@ const failure = (error: unknown) =>
  * - `sign-in`: signs this device in to an account that has an email, then removes this device's
  *   old memberships, downloads the account's bands, and calls `onDone` (the app reopens on them).
  */
-export function EmailCodeDialog({
+export function EmailCodeForm({
   sharing,
   mode,
-  onClose,
+  frame,
+  intro,
+  onCancel,
+  cancelLabel = 'Cancelar',
   onDone,
 }: {
   sharing: Sharing;
   mode: Mode;
-  onClose: () => void;
-  onDone: () => void;
+  frame: Frame;
+  /** Replaces the usual explanation, e.g. on the welcome screen. */
+  intro?: ReactNode;
+  onCancel: () => void;
+  cancelLabel?: string;
+  /** After signing in, with the bands it brought; after adding an email, with nothing. */
+  onDone: (signedIn?: SignInCleanup) => void;
 }) {
   const text = TEXT[mode];
   const [step, setStep] = useState<'email' | 'code' | 'finishing'>('email');
@@ -90,25 +98,27 @@ export function EmailCodeDialog({
       } else {
         const { previous } = await sharing.identity.confirmSignIn(email, code);
         setStep('finishing');
-        await sharing.finishSignIn(previous);
+        return onDone(await sharing.finishSignIn(previous));
       }
       onDone();
     });
   }
 
   if (step === 'finishing') {
-    return (
-      <Modal title="Iniciando sesión" onClose={onClose} busy>
-        <p role="status">Trayendo tus bandas…</p>
-      </Modal>
-    );
+    return frame({
+      title: 'Iniciando sesión',
+      busy: true,
+      children: <p role="status">Trayendo tus bandas…</p>,
+    });
   }
 
-  return (
-    <Modal title={text.title} onClose={onClose} busy={busy}>
-      {step === 'email' ? (
+  return frame({
+    title: text.title,
+    busy,
+    children:
+      step === 'email' ? (
         <form className="form-grid" onSubmit={sendCode} noValidate>
-          <p className="form-grid__wide">{text.intro}</p>
+          <p className="form-grid__wide">{intro ?? text.intro}</p>
           <Field id="account-email" label="Correo" error={error} wide>
             <input
               {...inputProps('account-email', error)}
@@ -121,8 +131,8 @@ export function EmailCodeDialog({
             />
           </Field>
           <div className="modal__actions form-grid__wide">
-            <button type="button" className="sm-button" onClick={onClose} disabled={busy}>
-              Cancelar
+            <button type="button" className="sm-button" onClick={onCancel} disabled={busy}>
+              {cancelLabel}
             </button>
             <button type="submit" className="sm-button sm-button--primary" disabled={busy}>
               {busy ? 'Enviando…' : 'Enviar código'}
@@ -160,7 +170,15 @@ export function EmailCodeDialog({
             </button>
           </div>
         </form>
-      )}
-    </Modal>
-  );
+      ),
+  });
+}
+
+export function EmailCodeDialog({
+  onClose,
+  ...props
+}: Omit<Parameters<typeof EmailCodeForm>[0], 'frame' | 'onCancel' | 'cancelLabel' | 'intro'> & {
+  onClose: () => void;
+}) {
+  return <EmailCodeForm {...props} frame={modalFrame(onClose)} onCancel={onClose} />;
 }

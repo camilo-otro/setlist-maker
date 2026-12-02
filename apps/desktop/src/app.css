@@ -1656,6 +1656,39 @@ body {
   gap: 8px;
 }
 
+/* No email yet: the sign-in only lives on this device, so the section asks for attention. */
+.account-section--warn {
+  border-color: var(--sm-accent);
+  background: var(--sm-accent-soft);
+}
+
+/* "¿Te invitaron a otra banda?", kept small once the band is online. */
+.band-page__join {
+  margin-top: 24px;
+}
+
+.text-button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--sm-accent-text);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* The invite link's way to the band's chat, under the link itself. */
+.invite-share a.sm-button {
+  text-decoration: none;
+}
+
+.invite-share {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
 /* Pending invites on the band page */
 .pending-invites {
   margin-top: 24px;
@@ -3121,4 +3154,95 @@ body {
   border: 1px solid var(--sm-danger);
   background: transparent;
   color: var(--sm-danger);
+}
+
+/* First launch: create a band, join one, or sign in (onboarding/Welcome.tsx). */
+.welcome {
+  display: flex;
+  justify-content: center;
+  min-height: 100vh;
+  min-height: 100dvh;
+  padding: 10vh 16px 32px;
+  background: var(--sm-bg);
+}
+
+.welcome__card {
+  width: 100%;
+  max-width: 480px;
+}
+
+.welcome__brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 24px;
+  color: var(--sm-text-muted);
+  font-weight: 600;
+}
+
+.welcome__title {
+  margin: 0 0 8px;
+  font-size: 1.5rem;
+}
+
+.welcome__step > p {
+  margin: 0 0 20px;
+}
+
+.welcome__choices {
+  display: grid;
+  gap: 10px;
+  margin-bottom: 24px;
+}
+
+.welcome__choice {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  width: 100%;
+  padding: 14px 16px;
+  border: 1px solid var(--sm-border);
+  border-radius: 12px;
+  background: var(--sm-surface);
+  color: var(--sm-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.welcome__choice:hover {
+  border-color: var(--sm-accent);
+  background: var(--sm-hover);
+}
+
+.welcome__choice:focus-visible {
+  outline: 2px solid var(--sm-focus);
+  outline-offset: 2px;
+}
+
+.welcome__choice-icon {
+  display: flex;
+  flex: none;
+  padding-top: 2px;
+  color: var(--sm-accent-text);
+}
+
+.welcome__choice-title {
+  display: block;
+  font-weight: 600;
+}
+
+.welcome__choice-text {
+  display: block;
+  margin-top: 2px;
+  color: var(--sm-text-muted);
+  font-size: 0.9rem;
+}
+
+.welcome__skip {
+  font-size: 0.9rem;
+}
+
+.welcome .modal__actions {
+  margin-top: 8px;
 }

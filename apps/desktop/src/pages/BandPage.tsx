@@ -8,6 +8,7 @@ import { InviteDialog } from '../band/InviteDialog';
 import { JoinDialog } from '../band/JoinDialog';
 import { MemberDialog } from '../band/MemberDialog';
 import { BandNameDialog } from '../layout/BandNameDialog';
+import { reopenOnGigs } from '../layout/reopen';
 import { useMembership } from '../sharing/MembershipProvider';
 import { useSync } from '../sharing/SyncProvider';
 import { useWorkspace } from '../storage/WorkspaceProvider';
@@ -17,12 +18,6 @@ const ROLE_LABELS: Record<MemberRole, string> = {
   editor: 'Editor',
   viewer: 'Solo lectura',
 };
-
-/** Opens the app again on its gigs, now showing the band just joined. */
-function reopenOnGigs() {
-  window.location.hash = '#/gigs';
-  window.location.reload();
-}
 
 /** The band: its name, and once shared, who's in it and what they can do. */
 export function BandPage({
@@ -43,10 +38,13 @@ export function BandPage({
   const [joining, setJoining] = useState(Boolean(joinLink));
   const [invites, setInvites] = useState<InviteInfo[] | null>(null);
   const [inviteGeneration, setInviteGeneration] = useState(0);
-  const canInvite = Boolean(sharing && shared && isOwner);
+  // Owners invite whether or not the band is online yet: inviting puts it online.
+  const canInvite = Boolean(sharing && isOwner);
+  const soleOwner =
+    shared && isOwner && members.filter((member) => member.role === 'owner').length === 1;
 
   useEffect(() => {
-    if (!sharing || !canInvite) return;
+    if (!sharing || !canInvite || !shared) return;
     let current = true;
     sharing.invites.pending(band.id).then(
       (pending) => current && setInvites(pending),
@@ -55,7 +53,7 @@ export function BandPage({
     return () => {
       current = false;
     };
-  }, [sharing, canInvite, band.id, inviteGeneration]);
+  }, [sharing, canInvite, shared, band.id, inviteGeneration]);
   const reloadInvites = useCallback(() => setInviteGeneration((n) => n + 1), []);
 
   return (
@@ -70,7 +68,7 @@ export function BandPage({
                 Cambiar nombre
               </button>
             )}
-            {sharing && (
+            {sharing && !shared && (
               <button type="button" className="sm-button" onClick={() => setJoining(true)}>
                 <LogIn size={14} aria-hidden="true" />
                 Unirse a una banda
@@ -89,11 +87,18 @@ export function BandPage({
           </>
         }
       />
-      {sharing && <AccountSection sharing={sharing} reopen={reopen} />}
+      {sharing && (
+        <AccountSection
+          sharing={sharing}
+          reopen={reopen}
+          soleOwnerOf={soleOwner ? band.name : undefined}
+        />
+      )}
       {!shared ? (
         <EmptyState icon={<Users size={24} />} title="Por ahora solo estás tú">
-          Comparte un toque para poner tu banda en línea. Luego podrás invitar aquí a los demás
-          integrantes. ¿Te invitaron a otra banda? Usa Unirse a una banda.
+          {sharing
+            ? 'Usa Invitar para mandarle a la banda un enlace: cada integrante lo abre y se une. ¿Te invitaron a otra banda? Usa Unirse a una banda.'
+            : 'Esta copia de la app no se conecta con el servidor, así que la banda queda solo en este dispositivo.'}
         </EmptyState>
       ) : (
         <table className="song-table member-table">
@@ -166,10 +171,21 @@ export function BandPage({
         </section>
       )}
 
+      {sharing && shared && (
+        <p className="muted band-page__join">
+          ¿Te invitaron a otra banda?{' '}
+          <button type="button" className="text-button" onClick={() => setJoining(true)}>
+            Unirse a una banda
+          </button>
+        </p>
+      )}
+
       {inviting && sharing && (
         <InviteDialog
           sharing={sharing}
           bandId={band.id}
+          bandName={band.name}
+          shared={shared}
           onClose={() => setInviting(false)}
           onCreated={reloadInvites}
         />

@@ -34,6 +34,11 @@ export interface Workspace {
   identity?: Identity | null;
   /** Sharing and uploading; null without a Supabase project. */
   sharing?: Sharing | null;
+  /**
+   * Whether this looks like a first launch: the band isn't online and has no songs or gigs. The
+   * app then welcomes the user, to create a band, join one, or sign in (see `Welcome`).
+   */
+  fresh?: boolean;
 }
 
 /**
@@ -72,6 +77,16 @@ export function ensureBand(repository: Repository): Promise<Band> {
     }
     return bands[0] ?? tx.bands.create({ name: DEFAULT_BAND_NAME });
   });
+}
+
+/** A band nobody has started on: not online, with no songs and no gigs. */
+export async function isFresh(repository: Repository, band: Band): Promise<boolean> {
+  if ((await repository.outbox.sharedBands()).includes(band.id)) return false;
+  const [songs, gigs] = await Promise.all([
+    repository.songs.list({ bandId: band.id }),
+    repository.gigs.list({ bandId: band.id }),
+  ]);
+  return songs.length === 0 && gigs.length === 0;
 }
 
 /** Where this copy of the app runs, and so how it stores data and the sign-in. */
@@ -142,6 +157,7 @@ async function open(): Promise<Workspace> {
     storageNote,
     platform,
     storageProtected,
+    fresh: await isFresh(repository, band),
     catalog: catalogFromEnv(env),
     identity,
     sharing:

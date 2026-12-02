@@ -90,8 +90,9 @@ export function Invitation({
             Únete desde tu navegador
           </a>
           <p className="invitation__or">
-            O, con la app de Setlist Maker en tu computador: ve a <strong>Banda</strong>, elige{' '}
-            <strong>Unirse a una banda</strong> y pega este enlace.
+            O, con la app de Setlist Maker en tu computador: al abrirla por primera vez elige{' '}
+            <strong>Me invitaron a una banda</strong> (si ya la usas, ve a <strong>Banda</strong> y
+            elige <strong>Unirse a una banda</strong>) y pega este enlace.
           </p>
           <button
             type="button"
