@@ -3135,9 +3135,11 @@ body {
 }
 
 /* Songs flagged to rehearse first, in the rehearsal order: a flag owners and editors toggle,
-   and a mark viewers see. */
+   and a mark viewers see. Its negative margins let the button (40px to tap on phones) reach into
+   the row's padding instead of making the key and tempo's line taller. */
 .rehearsal-list__flag {
   align-self: center;
+  margin-block: -10px;
   margin-left: auto;
   color: var(--sm-text-muted);
 }
