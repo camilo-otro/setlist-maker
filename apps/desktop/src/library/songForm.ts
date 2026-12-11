@@ -3,6 +3,7 @@ import {
   localDateString,
   parseDuration,
   type Song,
+  type SongLink,
   type SongStatus,
 } from '@setlist/core';
 
@@ -20,6 +21,8 @@ export interface SongFormValues {
   notes: string;
   /** `YYYY-MM-DD` from the date input, or blank. */
   lastPlayedOn: string;
+  /** Links are checked as they're added, so the form holds them ready to save. */
+  links: SongLink[];
 }
 
 export type SongFormField = keyof SongFormValues;
@@ -38,6 +41,7 @@ export interface SongFormResult {
   tags: string[];
   notes: string;
   lastPlayedOn: string | null;
+  links: SongLink[];
 }
 
 export const EMPTY_SONG_FORM: SongFormValues = {
@@ -52,6 +56,7 @@ export const EMPTY_SONG_FORM: SongFormValues = {
   tags: '',
   notes: '',
   lastPlayedOn: '',
+  links: [],
 };
 
 export function songToForm(song: Song): SongFormValues {
@@ -67,6 +72,7 @@ export function songToForm(song: Song): SongFormValues {
     tags: song.tags.join(', '),
     notes: song.notes ?? '',
     lastPlayedOn: song.lastPlayedOn ?? '',
+    links: song.links,
   };
 }
 
@@ -113,6 +119,7 @@ export function readSongForm(
       tags,
       notes: form.notes,
       lastPlayedOn,
+      links: form.links,
     },
   };
 }
@@ -127,6 +134,7 @@ const MESSAGES: Partial<Record<SongFormField, string>> = {
   duration: 'Usa una duración de hasta 4 horas',
   tags: 'Las etiquetas deben ser distintas entre sí, de hasta 40 caracteres cada una',
   lastPlayedOn: 'Usa una fecha como 2025-12-07',
+  links: 'Revisa los enlaces: hasta 20, cada uno una dirección web',
 };
 
 /** Form errors for a validation error thrown by the repository (a ZodError), or null for anything else. */

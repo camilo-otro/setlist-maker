@@ -9,6 +9,7 @@ import {
 import { History, Pencil, Star, X } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
+import { SongLinks } from '../components/SongLinks';
 import { SpotifyLink } from '../components/SpotifyLink';
 
 /** One time the song was played, with its gig and venue if they still exist. */
@@ -111,6 +112,13 @@ export function SongDetail({
           <p className="muted">Sin notas</p>
         )}
       </section>
+
+      {song.links.length > 0 && (
+        <section className="song-detail__section" aria-label="Enlaces">
+          <h3>Enlaces</h3>
+          <SongLinks links={song.links} title={song.title} />
+        </section>
+      )}
 
       <section className="song-detail__section song-detail__history" aria-label="Historial">
         <h3>Historial</h3>

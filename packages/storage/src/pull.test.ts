@@ -113,6 +113,22 @@ describe.each(implementations)('applyPulledChanges (%s)', (_, open) => {
     expect(await repository.outbox.pending(10)).toEqual([]);
   });
 
+  it('reads song links, and gives rows from a server without them the default', async () => {
+    const { repository, bandId } = await setup();
+    const other = '01900000-0000-7000-8000-000000000502';
+    const links = [{ kind: 'chords', url: 'https://www.cifraclub.com/x/' }];
+    const result = await applyPulledChanges(
+      repository,
+      bandId,
+      // The fixture has no links column, as a server before that migration sends.
+      [serverSong(bandId, ID), serverSong(bandId, other, { links })],
+      { xid: '9', seq: 4 },
+    );
+    expect(result).toEqual({ applied: 2, skipped: 0 });
+    expect((await repository.songs.get(ID))!.links).toEqual([]);
+    expect((await repository.songs.get(other))!.links).toEqual(links);
+  });
+
   it("replaces local rows, but keeps fields this device hasn't uploaded yet", async () => {
     const { repository, bandId } = await setup();
     await applyPulledChanges(repository, bandId, [serverSong(bandId, ID)], { xid: '9', seq: 4 });

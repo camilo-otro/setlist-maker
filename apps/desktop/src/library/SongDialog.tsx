@@ -10,6 +10,12 @@ import {
 } from '@setlist/core';
 import { Link2, X } from 'lucide-react';
 import { useState, type FormEvent, type ReactNode } from 'react';
+import {
+  addLinkDraft,
+  EMPTY_LINK_DRAFT,
+  SongLinksEditor,
+  type LinkDraft,
+} from '../components/SongLinks';
 import { useWorkspace } from '../storage/WorkspaceProvider';
 import { CatalogPicker } from './CatalogPicker';
 import {
@@ -81,6 +87,7 @@ export function SongDialog({
   const [failure, setFailure] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [deleting, setDeleting] = useState<DeleteState>({ step: 'idle' });
+  const [linkDraft, setLinkDraft] = useState<LinkDraft>(EMPTY_LINK_DRAFT);
 
   const set = <F extends SongFormField>(field: F, value: SongFormValues[F]) =>
     setForm((current) => ({ ...current, [field]: value }));
@@ -103,7 +110,19 @@ export function SongDialog({
 
   function save(event: FormEvent) {
     event.preventDefault();
-    const read = readSongForm(form);
+    // A link pasted but not added yet is added on save, rather than lost.
+    let values = form;
+    if (linkDraft.url.trim()) {
+      const added = addLinkDraft(form.links, linkDraft);
+      if ('error' in added) {
+        setErrors({ links: added.error });
+        return;
+      }
+      values = { ...form, links: added.links };
+      setForm(values);
+      setLinkDraft({ ...linkDraft, url: '' });
+    }
+    const read = readSongForm(values);
     if (read.errors) {
       setErrors(read.errors);
       return;
@@ -372,6 +391,14 @@ export function SongDialog({
             />,
             true,
           )}
+          <SongLinksEditor
+            links={form.links}
+            draft={linkDraft}
+            song={{ title: form.title, artist: form.artist }}
+            error={errors.links}
+            onChange={(links) => set('links', links)}
+            onDraft={setLinkDraft}
+          />
 
           {failure && (
             <p className="sm-field__error song-form__wide" role="alert">

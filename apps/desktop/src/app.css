@@ -3123,6 +3123,102 @@ body {
   justify-self: start;
 }
 
+/* A song's links to its lyrics, chords and videos: in the opened song, its details and its form. */
+.song-links {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.song-links__item {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.song-links__open {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 36px;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: var(--sm-radius);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.song-links__open:hover,
+.song-links__open[aria-pressed='true'] {
+  background: var(--sm-hover);
+}
+
+.song-links__open > svg:first-child {
+  flex: none;
+  color: var(--sm-accent-text);
+}
+
+.song-links__kind {
+  flex: none;
+  font-weight: 600;
+}
+
+.song-links__site {
+  overflow: hidden;
+  color: var(--sm-text-muted);
+  font-size: 0.8125rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.song-links__action {
+  flex: none;
+  margin-left: auto;
+  color: var(--sm-text-muted);
+}
+
+.song-links--editing {
+  margin-bottom: 4px;
+}
+
+.song-links__add {
+  display: flex;
+  gap: 6px;
+}
+
+.song-links__add select {
+  flex: none;
+  width: auto;
+}
+
+.song-links__add input {
+  flex: 1;
+  min-width: 0;
+}
+
+.song-links__search {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  margin: 4px 0 0;
+  font-size: 0.8125rem;
+}
+
+.song-links__search-link {
+  color: var(--sm-accent-text);
+  font-weight: 600;
+}
+
 /* A suggestion's link, to send bandmates straight to it. */
 .suggestion-detail__share {
   display: flex;

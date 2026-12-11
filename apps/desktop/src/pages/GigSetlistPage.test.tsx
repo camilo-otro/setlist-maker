@@ -431,6 +431,72 @@ describe('GigSetlistPage', () => {
     expect(screen.getByRole('dialog', { name: 'Editar canción' })).toBeTruthy();
   });
 
+  it("keeps links to a song's lyrics, chords and videos, picked from searches", async () => {
+    const { user, workspace } = await setup({ date: localDateString() });
+    for (const title of ['Basurita', 'Untimed']) {
+      await user.click(library().getByRole('button', { name: `Agregar ${title}` }));
+    }
+    await waitFor(() => expect(songsIn('Set 1')).toHaveLength(2));
+    await user.click(screen.getByRole('button', { name: 'Orden de ensayo' }));
+    await user.click(screen.getByRole('button', { name: /^Basurita/ }));
+    const open = () => within(document.querySelector<HTMLElement>('.song-panel')!);
+    expect(
+      open().getByText('Sin enlaces. Agrega la letra, los acordes o un video en Editar canción.'),
+    ).toBeTruthy();
+    await user.click(open().getByRole('button', { name: 'Editar canción' }));
+
+    // Searches open outside the app, for the song as typed.
+    expect(
+      dialog().getByRole('link', { name: 'Buscar letra de Basurita' }).getAttribute('href'),
+    ).toBe('https://www.google.com/search?q=Basurita%201280%20Almas%20letra');
+    expect(
+      dialog().getByRole('link', { name: 'Buscar video de Basurita' }).getAttribute('href'),
+    ).toBe('https://www.youtube.com/results?search_query=Basurita%201280%20Almas');
+
+    // A pasted link from a known site picks its kind.
+    const url = dialog().getByRole('textbox', { name: 'Enlace' });
+    await user.type(url, 'www.cifraclub.com/1280-almas/basurita/');
+    expect(
+      (dialog().getByRole('combobox', { name: 'Tipo de enlace' }) as HTMLSelectElement).value,
+    ).toBe('chords');
+    await user.click(dialog().getByRole('button', { name: 'Agregar' }));
+    await user.type(url, 'https://youtu.be/dQw4w9WgXcQ{Enter}');
+    expect(dialog().getByRole('button', { name: 'Quitar enlace: Video, youtu.be' })).toBeTruthy();
+
+    // Something that isn't a link says so, and a repeated one too.
+    await user.type(url, 'no es un enlace');
+    await user.click(dialog().getByRole('button', { name: 'Agregar' }));
+    expect(dialog().getByText(/^Pega un enlace completo/)).toBeTruthy();
+    await user.clear(url);
+    await user.type(url, 'https://youtu.be/dQw4w9WgXcQ{Enter}');
+    expect(dialog().getByText('Ese enlace ya está en la lista')).toBeTruthy();
+
+    // One pasted but not added is kept on save.
+    await user.clear(url);
+    await user.selectOptions(dialog().getByRole('combobox', { name: 'Tipo de enlace' }), 'lyrics');
+    await user.type(url, 'https://www.example.com/basurita-letra');
+    await user.click(dialog().getByRole('button', { name: 'Guardar cambios' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    const [song] = await workspace.repository.songs.list({ title: 'Basurita' });
+    expect(song!.links).toEqual([
+      { kind: 'chords', url: 'https://www.cifraclub.com/1280-almas/basurita/' },
+      { kind: 'video', url: 'https://youtu.be/dQw4w9WgXcQ' },
+      { kind: 'lyrics', url: 'https://www.example.com/basurita-letra' },
+    ]);
+
+    // The opened song lists them: pages open outside the app, and videos play in it.
+    const chords = await waitFor(() => open().getByRole('link', { name: /^Acordes/ }));
+    expect(chords.getAttribute('href')).toBe('https://www.cifraclub.com/1280-almas/basurita/');
+    expect(chords.getAttribute('target')).toBe('_blank');
+    expect(open().queryByTitle('Video de YouTube: Basurita')).toBeNull();
+    await user.click(open().getByRole('button', { name: /^Video/ }));
+    expect(open().getByTitle('Video de YouTube: Basurita').getAttribute('src')).toBe(
+      'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?autoplay=1',
+    );
+    await user.click(open().getByRole('button', { name: /^Video/, pressed: true }));
+    expect(open().queryByTitle('Video de YouTube: Basurita')).toBeNull();
+  });
+
   it('flags songs to rehearse first, at the top of the rehearsal order, undoably', async () => {
     const { user } = await setup({ history: ['Here Without You'], date: localDateString() });
     for (const title of ['Here Without You', 'Basurita', 'Untimed']) {

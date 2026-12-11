@@ -35,10 +35,12 @@ describe('SQLite schema', () => {
       title: 'Ours',
       isOriginal: true,
       tags: ['opener', 'fast'],
+      links: [{ kind: 'chords', url: 'https://www.cifraclub.com/x/' }],
     });
     expect(await repo.songs.get(song.id)).toMatchObject({
       isOriginal: true,
       tags: ['opener', 'fast'],
+      links: [{ kind: 'chords', url: 'https://www.cifraclub.com/x/' }],
     });
     const gig = await repo.gigs.create({
       bandId,
