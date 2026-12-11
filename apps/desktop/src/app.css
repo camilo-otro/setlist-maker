@@ -3152,6 +3152,55 @@ body {
   fill: currentColor;
 }
 
+/* On phones a song's facts don't get a line of their own: its place and key sit at the right of
+   its two lines (title, then history), and the flag after them spans both. */
+@media (max-width: 700px) {
+  .rehearsal-list__song {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    grid-template-rows: 1fr 1fr;
+    gap: 0 6px;
+  }
+
+  .rehearsal-list__main {
+    grid-row: 1 / 3;
+  }
+
+  /* The title and artist stay on their line; a long artist is cut short instead. */
+  .rehearsal-list__name {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .rehearsal-list__place,
+  .rehearsal-list__facts {
+    grid-column: 2;
+    justify-self: end;
+  }
+
+  .rehearsal-list__place {
+    grid-row: 1;
+    align-self: center;
+  }
+
+  .rehearsal-list__facts {
+    grid-row: 2;
+    align-self: end;
+  }
+
+  .rehearsal-list__flag {
+    grid-row: 1 / 3;
+    grid-column: 3;
+    margin: 0 -10px 0 0;
+  }
+
+  .rehearsal-list__song > .song-panel {
+    grid-column: 1 / -1;
+  }
+}
+
 .history-mark--flagged {
   border: 1px solid var(--sm-danger);
   background: transparent;

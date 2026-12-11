@@ -49,8 +49,10 @@ export function RehearsalList({
         const open = entry.id === openEntryId;
         const main = (
           <>
-            <span className="rehearsal-list__title">{song.title}</span>
-            {song.artist && <span className="muted"> · {song.artist}</span>}
+            <span className="rehearsal-list__name">
+              <span className="rehearsal-list__title">{song.title}</span>
+              {song.artist && <span className="muted"> · {song.artist}</span>}
+            </span>
             <span className="rehearsal-list__history">
               {hint.text && <span className="muted">{hint.text}</span>}
               <HistoryMarks hint={hint} />
