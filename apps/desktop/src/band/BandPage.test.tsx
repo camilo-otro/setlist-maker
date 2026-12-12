@@ -18,8 +18,16 @@ import type { Sharing } from '../sharing/sharing';
 import { SyncProvider } from '../sharing/SyncProvider';
 import { WorkspaceContextProvider } from '../storage/WorkspaceProvider';
 import { ensureBand, type Workspace } from '../storage/workspace';
+import { LogoTooBigError, readLogo } from './logoImage';
 
 afterEach(cleanup);
+
+// The real one draws on a canvas, which jsdom lacks; what it makes is tested in the browser.
+vi.mock('./logoImage', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./logoImage')>()),
+  readLogo: vi.fn(async () => LOGO),
+}));
+const LOGO = 'data:image/png;base64,iVBORw0KGgo=';
 
 const ME = '5f0c6d3a-8a52-4f37-9d55-3c0b7f2f6e11';
 const DAVE = '6a1d7e4b-9b63-4048-8e66-4d1c8a3a7f22';
@@ -167,6 +175,41 @@ describe('Band page', () => {
     await setup({ shared: false });
     expect(await screen.findByText('Por ahora solo estás tú')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Cambiar nombre' })).toBeTruthy();
+  });
+});
+
+describe('Band logo', () => {
+  it('lets an owner add a logo for printed setlists, synced, and remove it', async () => {
+    const { repository, band, user } = await setup();
+    expect(await screen.findByText(/saldrá arriba en los setlists impresos/)).toBeTruthy();
+    const file = new File(['x'], 'logo.png', { type: 'image/png' });
+    await user.upload(screen.getByLabelText('Imagen del logo'), file);
+
+    const image = await screen.findByRole('img', { name: `Logo de ${band.name}` });
+    expect(image.getAttribute('src')).toBe(LOGO);
+    expect(vi.mocked(readLogo)).toHaveBeenCalledWith(file);
+    expect((await repository.bands.get(band.id))!.logo).toBe(LOGO);
+    expect((await repository.outbox.pending(10)).map((op) => op.fields.logo)).toEqual([LOGO]);
+
+    await user.click(screen.getByRole('button', { name: 'Quitar logo' }));
+    await waitFor(() => expect(screen.queryByRole('img', { name: /^Logo de/ })).toBeNull());
+    expect((await repository.bands.get(band.id))!.logo).toBeNull();
+  });
+
+  it('says when a picture is too big to keep', async () => {
+    const { user } = await setup();
+    vi.mocked(readLogo).mockRejectedValueOnce(new LogoTooBigError());
+    await user.upload(
+      await screen.findByLabelText('Imagen del logo'),
+      new File(['x'], 'photo.jpg', { type: 'image/jpeg' }),
+    );
+    expect((await screen.findByRole('alert')).textContent).toMatch(/pesa demasiado/);
+  });
+
+  it("isn't offered to editors", async () => {
+    await setup({ myRole: 'editor' });
+    await screen.findByRole('button', { name: 'Camilo' });
+    expect(screen.queryByLabelText('Imagen del logo')).toBeNull();
   });
 });
 

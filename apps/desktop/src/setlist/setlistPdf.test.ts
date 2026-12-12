@@ -6,7 +6,7 @@ import { layoutSetlistPdf, makeSetlistPdf, PAGE, pdfFileName, type PdfMeasure } 
 /** Every character 0.55 of the size wide, so the layout doesn't depend on fonts. */
 const measure: PdfMeasure = (text, size) => text.length * size * 0.55;
 
-/** The sample gig's first set, with `count` songs, the first with a BPM. */
+/** The sample gig's first set, with `count` songs, the first with a BPM, all in A minor. */
 async function setOf(count: number, title = (i: number) => `Song ${i + 1}`) {
   const sample = await sampleGig();
   const [first] = sample.blocks;
@@ -17,6 +17,7 @@ async function setOf(count: number, title = (i: number) => `Song ${i + 1}`) {
       ...song,
       id: `s${i}`,
       title: title(i),
+      key: 'Am',
       tempoBpm: i === 0 ? 128 : null,
     });
     return { ...first!.entries[0]!, id: `e${i}`, songId: `s${i}` };
@@ -78,8 +79,30 @@ describe('layoutSetlistPdf', () => {
     ]);
   });
 
-  it('shrinks a long title to fit its line instead of cutting it', async () => {
-    const long = 'A very long song title that goes on and on '.repeat(2).trim();
+  it('splits a long title onto two lines rather than shrinking it a lot', async () => {
+    const long = 'Todo lo que tengo es tuyo esta noche y para siempre (versión acústica)';
+    const pages = layoutSetlistPdf({
+      ...(await setOf(4, (i) => (i === 2 ? long : `Song ${i + 1}`))),
+      bandName: 'Band',
+      measure,
+    });
+    const items = pages[0]!.items;
+    const first = items.find((item) => item.text.startsWith('Todo lo que'))!;
+    const second = items[items.indexOf(first) + 1]!;
+    expect(`${first.text} ${second.text}`).toBe(long);
+    const normal = items.find((item) => item.text === 'Song 2')!;
+    expect(second.size).toBe(first.size);
+    // Closer together than songs are, so they read as one.
+    const next = items.find((item) => item.text === 'Song 4')!;
+    expect(second.y - first.y).toBeLessThan(next.y - second.y);
+    expect(first.size).toBeLessThanOrEqual(normal.size);
+    expect(measure(first.text, first.size, true)).toBeLessThanOrEqual(
+      PAGE.width - PAGE.margin * 2 + 0.01,
+    );
+  });
+
+  it('shrinks a long title with no spaces to fit its line instead of cutting it', async () => {
+    const long = 'Supercalifragilisticexpialidocious'.repeat(2);
     const pages = layoutSetlistPdf({
       ...(await setOf(4, (i) => (i === 2 ? long : `Song ${i + 1}`))),
       bandName: 'Band',
@@ -90,6 +113,110 @@ describe('layoutSetlistPdf', () => {
     const normal = items.find((item) => item.text === 'Song 2')!;
     expect(title.size).toBeLessThan(normal.size);
     expect(measure(long, title.size, true)).toBeLessThanOrEqual(PAGE.width - PAGE.margin * 2);
+  });
+
+  it('prints titles larger when there are fewer songs and shorter titles', async () => {
+    const titleSize = async (count: number, title?: (i: number) => string) => {
+      const pages = layoutSetlistPdf({ ...(await setOf(count, title)), bandName: 'Band', measure });
+      return pages[0]!.items.find((item) => item.bold && item.text !== 'Band')!.size;
+    };
+    // Few short titles reach the largest size; more songs, or longer titles, print smaller.
+    expect(await titleSize(4)).toBe(48);
+    expect(await titleSize(16)).toBeLessThan(await titleSize(8));
+    expect(await titleSize(4, (i) => `A longer song title ${i + 1}`)).toBeLessThan(48);
+  });
+
+  it('gives a page one size, unless a single long title would shrink the rest', async () => {
+    const long = 'Averylongsongtitlethatgoesonandonandonandonandonandon';
+    const pages = layoutSetlistPdf({
+      ...(await setOf(10, (i) => (i === 4 ? long : `Song ${i + 1}`))),
+      bandName: 'Band',
+      measure,
+    });
+    const titles = pages[0]!.items.filter((item) => item.bold && item.text !== 'Band');
+    const others = titles.filter((item) => item.text !== long);
+    expect(new Set(others.map((item) => item.size)).size).toBe(1);
+    expect(titles.find((item) => item.text === long)!.size).toBeLessThan(others[0]!.size);
+  });
+
+  it('keeps every line, title and details, inside the margins', async () => {
+    const pages = layoutSetlistPdf({
+      ...(await setOf(12, (i) => 'Title '.repeat(i + 1).trim())),
+      bandName: 'Band',
+      measure,
+      details: { key: true, bpm: true },
+    });
+    for (const item of pages[0]!.items) {
+      const width = measure(item.text, item.size, item.bold);
+      const left = item.align === 'center' ? item.x - width / 2 : item.x;
+      expect(left, item.text).toBeGreaterThanOrEqual(PAGE.margin - 0.01);
+      expect(left + width, item.text).toBeLessThanOrEqual(PAGE.width - PAGE.margin + 0.01);
+    }
+  });
+
+  it('prints the details chosen, and makes room for them', async () => {
+    const set = await setOf(3, (i) => `A song with a fairly long title ${i + 1}`);
+    const layout = (details: { key: boolean; bpm: boolean }) =>
+      layoutSetlistPdf({ ...set, bandName: 'Band', measure, details })[0]!.items;
+    const muted = (items: ReturnType<typeof layout>) =>
+      items.filter((item) => item.muted && item.align === 'left').map((item) => item.text);
+    const size = (items: ReturnType<typeof layout>) =>
+      items.find((item) => item.text.endsWith(' 2'))!.size;
+
+    expect(muted(layout({ key: true, bpm: true }))).toEqual(['Am · 128 bpm', 'Am', 'Am']);
+    expect(muted(layout({ key: false, bpm: true }))).toEqual(['128 bpm']);
+    expect(muted(layout({ key: false, bpm: false }))).toEqual([]);
+    expect(size(layout({ key: true, bpm: true }))).toBeLessThan(
+      size(layout({ key: false, bpm: false })),
+    );
+  });
+
+  it('prints the key set for this gig over the song’s usual one', async () => {
+    const set = await setOf(1);
+    const blocks = [
+      {
+        block: set.blocks[0]!.block,
+        entries: [{ ...set.blocks[0]!.entries[0]!, keyOverride: 'C' }],
+      },
+    ];
+    const items = layoutSetlistPdf({
+      ...set,
+      blocks,
+      bandName: 'Band',
+      measure,
+      details: { key: true, bpm: false },
+    })[0]!.items;
+    expect(items.some((item) => item.text === 'C')).toBe(true);
+  });
+
+  it('puts the band’s logo at the top instead of its name', async () => {
+    const set = await setOf(3);
+    const withName = layoutSetlistPdf({ ...set, bandName: 'Band', measure })[0]!;
+    const withLogo = layoutSetlistPdf({
+      ...set,
+      bandName: 'Band',
+      measure,
+      logo: { width: 800, height: 400 },
+    })[0]!;
+    expect(withName.logo).toBeUndefined();
+    expect(withLogo.items.some((item) => item.text === 'Band')).toBe(false);
+    // As large as its box allows, centred, without stretching.
+    expect(withLogo.logo).toEqual({
+      x: PAGE.width / 2 - 90,
+      y: PAGE.margin,
+      width: 180,
+      height: 90,
+    });
+    const wide = layoutSetlistPdf({
+      ...set,
+      bandName: 'Band',
+      measure,
+      logo: { width: 3000, height: 100 },
+    });
+    expect(wide[0]!.logo!.width).toBe(PAGE.width - PAGE.margin * 2);
+    // The songs start below it.
+    const firstSong = (page: typeof withName) => page.items.find((item) => item.text === 'Song 1')!;
+    expect(firstSong(withLogo).y).toBeGreaterThan(firstSong(withName).y);
   });
 
   it('carries a very long set on to another page', async () => {
@@ -110,6 +237,21 @@ describe('makeSetlistPdf', () => {
     expect(doc.getPageCount()).toBe(1);
     expect(doc.getPage(0).getSize()).toEqual({ width: 612, height: 792 });
     expect(doc.getTitle()).toBe('Setlist de Rock Party at the Pub');
+  });
+
+  it('draws the band’s logo, and leaves it out if it won’t load', async () => {
+    const sample = await setOf(3);
+    const png =
+      'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+    const images = async (logo: string) => {
+      const doc = await PDFDocument.load(await makeSetlistPdf({ ...sample, bandName: 'B', logo }));
+      return doc.context
+        .enumerateIndirectObjects()
+        .filter(([, object]) => String(object.toString()).includes('/Subtype /Image')).length;
+    };
+    // Its transparency is a second image, a mask.
+    expect(await images(png)).toBeGreaterThan(0);
+    expect(await images('data:image/png;base64,AAAA')).toBe(0);
   });
 
   it('names the file after the gig', () => {

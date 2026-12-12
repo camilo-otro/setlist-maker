@@ -425,6 +425,7 @@ export function GigSetlistPage() {
       {sheetOpen && (
         <ShareSetlistDialog
           bandName={band.name}
+          bandLogo={band.logo}
           gig={gig}
           venue={venue}
           blocks={rehearsing && songHistory ? rehearsalSet(blocks, songsById, songHistory) : blocks}

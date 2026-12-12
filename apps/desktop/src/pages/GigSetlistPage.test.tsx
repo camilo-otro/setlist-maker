@@ -4,13 +4,22 @@ import { createGig, createMemoryRepository, markGigPlayed } from '@setlist/stora
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { saveFile } from '../setlist/saveFile';
+import { makeSetlistPdf } from '../setlist/setlistPdf';
 import { WorkspaceContextProvider } from '../storage/WorkspaceProvider';
 import { ensureBand, type Workspace } from '../storage/workspace';
 import { GigSetlistPage } from './GigSetlistPage';
 import { GigsPage } from './GigsPage';
 
 afterEach(cleanup);
+
+// Real, but watched: what the printed setlist is made with.
+vi.mock('../setlist/setlistPdf', async (importOriginal) => {
+  const original = await importOriginal<typeof import('../setlist/setlistPdf')>();
+  return { ...original, makeSetlistPdf: vi.fn(original.makeSetlistPdf) };
+});
+vi.mock('../setlist/saveFile', () => ({ saveFile: vi.fn(async () => 'Guardado') }));
 
 /** Opens a gig's setlist page, with three songs in the library. */
 /**
@@ -21,9 +30,15 @@ async function setup({
   history = [] as string[],
   date = '2026-10-23',
   before = {} as Record<string, string>,
+  logo = null as string | null,
 } = {}) {
   const repository = createMemoryRepository();
-  const workspace: Workspace = { repository, band: await ensureBand(repository), persistent: true };
+  const band = await ensureBand(repository);
+  const workspace: Workspace = {
+    repository,
+    band: logo ? await repository.bands.update(band.id, { logo }) : band,
+    persistent: true,
+  };
   const bandId = workspace.band.id;
   const venue = await repository.venues.create({ bandId, name: 'The Cavern', city: 'Liverpool' });
   const { gig } = await createGig(repository, {
@@ -181,6 +196,29 @@ describe('GigSetlistPage', () => {
     ).toEqual(['WhatsApp', 'Descargar imagen', 'Imprimir', 'Cerrar']);
     await user.click(dialog().getByRole('button', { name: 'Cerrar' }));
     expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('prints with the band’s logo and the details chosen, remembered for next time', async () => {
+    const logo = 'data:image/png;base64,iVBORw0KGgo=';
+    const { user } = await setup({ logo });
+    await user.click(library().getByRole('button', { name: 'Agregar Basurita' }));
+    await waitFor(() => expect(songsIn('Set 1')).toEqual(['Basurita']));
+
+    await user.click(header().getByRole('button', { name: 'Compartir' }));
+    // BPM by default; the key when asked.
+    expect(dialog().getByRole('checkbox', { name: 'BPM' })).toHaveProperty('checked', true);
+    await user.click(dialog().getByRole('checkbox', { name: 'Tono' }));
+    await user.click(dialog().getByRole('button', { name: 'Imprimir' }));
+    await waitFor(() => expect(vi.mocked(saveFile)).toHaveBeenCalled());
+    expect(vi.mocked(makeSetlistPdf).mock.lastCall![0]).toMatchObject({
+      logo,
+      details: { key: true, bpm: true },
+    });
+
+    await user.click(dialog().getByRole('button', { name: 'Cerrar' }));
+    await user.click(header().getByRole('button', { name: 'Compartir' }));
+    expect(dialog().getByRole('checkbox', { name: 'Tono' })).toHaveProperty('checked', true);
+    localStorage.clear();
   });
 
   it('copies the setlist as WhatsApp text', async () => {

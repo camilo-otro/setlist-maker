@@ -18,6 +18,8 @@ type State =
 export interface WorkspaceValue extends Workspace {
   /** Renames the band everywhere in the app; shared bands upload the new name with other changes. */
   renameBand(name: string): Promise<void>;
+  /** Sets or removes the band's logo (a PNG or JPEG data URL), which syncs like its name. */
+  setBandLogo(logo: string | null): Promise<void>;
   /** Goes up whenever changes from other devices are applied; screens re-load when it changes. */
   dataVersion: number;
   /** Tells every screen that data changed outside it (another device, or the band page), so they re-load. */
@@ -39,6 +41,10 @@ function ProvideWorkspace({ workspace, children }: { workspace: Workspace; child
     async (name: string) => setBand(await repository.bands.update(bandId, { name })),
     [repository, bandId],
   );
+  const setBandLogo = useCallback(
+    async (logo: string | null) => setBand(await repository.bands.update(bandId, { logo })),
+    [repository, bandId],
+  );
   const notifyRemoteChanges = useCallback(() => {
     setDataVersion((n) => n + 1);
     // The band itself may have been renamed on another device.
@@ -46,8 +52,8 @@ function ProvideWorkspace({ workspace, children }: { workspace: Workspace; child
   }, [repository, bandId]);
 
   const value = useMemo<WorkspaceValue>(
-    () => ({ ...workspace, band, renameBand, dataVersion, notifyRemoteChanges }),
-    [workspace, band, renameBand, dataVersion, notifyRemoteChanges],
+    () => ({ ...workspace, band, renameBand, setBandLogo, dataVersion, notifyRemoteChanges }),
+    [workspace, band, renameBand, setBandLogo, dataVersion, notifyRemoteChanges],
   );
   return <WorkspaceContext.Provider value={value}>{children}</WorkspaceContext.Provider>;
 }

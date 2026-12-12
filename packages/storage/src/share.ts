@@ -31,6 +31,9 @@ export function startSharing(repository: Repository, bandId: string): Promise<nu
       const rows = (await tx[table].list({ bandId } as never)) as unknown as StoredRow[];
       for (const row of rows) ops.push(outboxOp(table, null, row)!);
     }
+    // create_band only sends the name: a logo set before sharing goes up as a change to it.
+    const band = await tx.bands.get(bandId);
+    if (band?.logo) ops.unshift(outboxOp('bands', { ...band, logo: null }, band)!);
     await tx.outbox.append(ops);
     return ops.length;
   });

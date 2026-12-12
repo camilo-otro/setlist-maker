@@ -2,7 +2,7 @@ import type { Gig, Song } from '@setlist/core';
 import { Check, Printer } from 'lucide-react';
 import { useState } from 'react';
 import { saveFile } from './saveFile';
-import { makeSetlistPdf, pdfFileName } from './setlistPdf';
+import { makeSetlistPdf, pdfFileName, type PrintDetails } from './setlistPdf';
 import { canShareSheet } from './shareSheet';
 import { ShareTile } from './ShareTile';
 import type { BlockWithEntries } from './useGigSetlist';
@@ -17,12 +17,18 @@ type Status =
  */
 export function PrintSetlist({
   bandName,
+  logo,
+  details,
   gig,
   blocks,
   songsById,
   rehearsal = false,
 }: {
   bandName: string;
+  /** The band's logo, printed instead of its name. */
+  logo?: string | null;
+  /** What prints beside each title; BPM only, by default. */
+  details?: PrintDetails;
   gig: Gig;
   blocks: readonly BlockWithEntries[];
   songsById: ReadonlyMap<string, Song>;
@@ -34,7 +40,7 @@ export function PrintSetlist({
   async function print() {
     setStatus({ kind: 'busy' });
     try {
-      const bytes = await makeSetlistPdf({ bandName, gig, blocks, songsById });
+      const bytes = await makeSetlistPdf({ bandName, logo, details, gig, blocks, songsById });
       const name = pdfFileName(gig, rehearsal);
       const blob = new Blob([bytes as BlobPart], { type: 'application/pdf' });
       const file = new File([blob], name, { type: 'application/pdf' });
@@ -74,7 +80,7 @@ export function PrintSetlist({
       title={
         status.kind === 'failed'
           ? 'No se pudo crear el PDF'
-          : 'Un PDF del setlist para imprimir: el nombre de la banda y las canciones, una página por set'
+          : 'Un PDF del setlist para imprimir: el logo o el nombre de la banda y las canciones, una página por set'
       }
       disabled={status.kind === 'busy'}
       onClick={() => void print()}

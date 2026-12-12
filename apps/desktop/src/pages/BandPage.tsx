@@ -4,6 +4,7 @@ import { EmptyState, PageHeader } from '@setlist/ui';
 import { LogIn, Pencil, UserPlus, Users } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { AccountSection } from '../band/AccountSection';
+import { BandLogo } from '../band/BandLogo';
 import { InviteDialog } from '../band/InviteDialog';
 import { JoinDialog } from '../band/JoinDialog';
 import { MemberDialog } from '../band/MemberDialog';
@@ -87,6 +88,7 @@ export function BandPage({
           </>
         }
       />
+      {isOwner && <BandLogo />}
       {sharing && (
         <AccountSection
           sharing={sharing}
