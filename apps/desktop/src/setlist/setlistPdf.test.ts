@@ -210,34 +210,28 @@ describe('layoutSetlistPdf', () => {
     expect(items.some((item) => item.text === 'C')).toBe(true);
   });
 
-  it('puts the band’s logo at the top instead of its name', async () => {
+  it('puts the band’s logo at the top instead of its name, half the page wide', async () => {
     const set = await setOf(3);
-    const withName = layoutSetlistPdf({ ...set, bandName: 'Band', measure })[0]!;
-    const withLogo = layoutSetlistPdf({
-      ...set,
-      bandName: 'Band',
-      measure,
-      logo: { width: 800, height: 400 },
-    })[0]!;
+    const layout = (logo?: { width: number; height: number }) =>
+      layoutSetlistPdf({ ...set, bandName: 'Band', measure, logo })[0]!;
+    const withName = layout();
+    const withLogo = layout({ width: 1964, height: 1155 });
     expect(withName.logo).toBeUndefined();
     expect(withLogo.items.some((item) => item.text === 'Band')).toBe(false);
-    // As large as its box allows, centred, without stretching.
-    expect(withLogo.logo).toEqual({
-      x: PAGE.width / 2 - 90,
-      y: PAGE.margin,
-      width: 180,
-      height: 90,
-    });
-    const wide = layoutSetlistPdf({
-      ...set,
-      bandName: 'Band',
-      measure,
-      logo: { width: 3000, height: 100 },
-    });
-    expect(wide[0]!.logo!.width).toBe(PAGE.width - PAGE.margin * 2);
+    // Centred, close to the top edge, without stretching.
+    expect(withLogo.logo).toMatchObject({ x: PAGE.width / 4, y: PAGE.top, width: PAGE.width / 2 });
+    expect(withLogo.logo!.height).toBeCloseTo((PAGE.width / 2) * (1155 / 1964));
+    // A square logo would be too tall at that width: it's capped at 2.5 inches.
+    expect(layout({ width: 1000, height: 1000 }).logo).toMatchObject({ width: 180, height: 180 });
     // The songs start below it.
     const firstSong = (page: typeof withName) => page.items.find((item) => item.text === 'Song 1')!;
-    expect(firstSong(withLogo).y).toBeGreaterThan(firstSong(withName).y);
+    expect(firstSong(withLogo).y).toBeGreaterThan(withLogo.logo!.y + withLogo.logo!.height);
+  });
+
+  it('keeps the header close to the top edge', async () => {
+    const [band] = layoutSetlistPdf({ ...(await setOf(3)), bandName: 'Band', measure })[0]!.items;
+    expect(band!.y).toBe(PAGE.top + 30);
+    expect(PAGE.top).toBeLessThan(PAGE.margin);
   });
 
   it('carries a very long set on to another page', async () => {

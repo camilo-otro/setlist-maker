@@ -1,15 +1,18 @@
 import { MAX_LOGO_LENGTH } from '@setlist/core';
 
 /**
- * The largest a logo is kept: about 400 dpi at its printed size (up to 1.25 in tall), for sharp
- * prints. Flat logos stay well under `MAX_LOGO_LENGTH` at this size; busier ones are made smaller.
+ * The longest side a logo is worked on at. Logos keep their own resolution up to this; larger
+ * pictures (a camera photo, say) are scaled down first, so trimming and saving stay quick.
  */
-export const LOGO_BOX = { width: 2000, height: 500 };
+export const MAX_SIDE = 4000;
+
+/** SVGs have no pixels of their own: they're drawn this large on their longest side. */
+export const SVG_SIDE = 2000;
 
 /** A picture's size scaled down, never up, to fit `box`, keeping its shape. */
 export function fitWithin(
   size: { width: number; height: number },
-  box: { width: number; height: number } = LOGO_BOX,
+  box: { width: number; height: number } = { width: MAX_SIDE, height: MAX_SIDE },
 ): { width: number; height: number } {
   const scale = Math.min(1, box.width / size.width, box.height / size.height);
   return {
@@ -52,11 +55,6 @@ async function loadImage(file: Blob): Promise<HTMLImageElement> {
   });
 }
 
-/**
- * A picture as a band logo: scaled down to fit `LOGO_BOX` and saved as a PNG, which keeps a
- * transparent background, as a data URL small enough to sync with the band. A picture still too
- * big at that size is made smaller, and then tried as a JPEG on white.
- */
 /** A part of a picture, in its pixels. */
 export interface Box {
   x: number;
@@ -67,6 +65,8 @@ export interface Box {
 
 /** How far a channel may stray from the background's colour and still count as background. */
 const BACKGROUND_TOLERANCE = 24;
+/** Below this opacity a pixel is background: the faint haze some exports leave around a logo. */
+const MIN_ALPHA = 8;
 
 /**
  * Where a picture's content is, in RGBA pixels: everything that isn't its background, taken from
@@ -79,11 +79,11 @@ export function contentBounds(
   height: number,
 ): Box | null {
   const [r, g, b, a] = [pixels[0]!, pixels[1]!, pixels[2]!, pixels[3]!];
-  const transparent = a < 16;
+  const transparent = a < MIN_ALPHA;
   const isContent = (i: number) =>
     transparent
-      ? pixels[i + 3]! >= 16
-      : pixels[i + 3]! >= 16 &&
+      ? pixels[i + 3]! >= MIN_ALPHA
+      : pixels[i + 3]! >= MIN_ALPHA &&
         (Math.abs(pixels[i]! - r) > BACKGROUND_TOLERANCE ||
           Math.abs(pixels[i + 1]! - g) > BACKGROUND_TOLERANCE ||
           Math.abs(pixels[i + 2]! - b) > BACKGROUND_TOLERANCE);
@@ -104,85 +104,95 @@ export function contentBounds(
   return { x: left, y: top, width: right - left + 1, height: bottom - top + 1 };
 }
 
-/** The picture without its plain margins, with a sliver of them kept so edges aren't cut. */
-function trimmedBox(image: HTMLImageElement, context: CanvasRenderingContext2D): Box {
-  const whole = { x: 0, y: 0, width: image.naturalWidth, height: image.naturalHeight };
-  // Looked for at a small size: margins don't need every pixel.
-  const small = fitWithin(whole, { width: 400, height: 400 });
-  context.canvas.width = small.width;
-  context.canvas.height = small.height;
-  context.clearRect(0, 0, small.width, small.height);
-  context.drawImage(image, 0, 0, small.width, small.height);
-  let found: Box | null;
-  try {
-    found = contentBounds(
-      context.getImageData(0, 0, small.width, small.height).data,
-      small.width,
-      small.height,
-    );
-  } catch {
-    // Some pictures can't be read back (an SVG with outside images, say): keep them whole.
-    return whole;
-  }
-  if (!found) return whole;
-  const scale = whole.width / small.width;
-  const pad = 1;
-  const x = Math.max(0, (found.x - pad) * scale);
-  const y = Math.max(0, (found.y - pad) * scale);
+/** `box` grown by `pad` pixels on each side, inside a `width`×`height` picture. */
+export function padBox(box: Box, pad: number, width: number, height: number): Box {
+  const x = Math.max(0, box.x - pad);
+  const y = Math.max(0, box.y - pad);
   return {
     x,
     y,
-    width: Math.min(whole.width, (found.x + found.width + pad) * scale) - x,
-    height: Math.min(whole.height, (found.y + found.height + pad) * scale) - y,
+    width: Math.min(width, box.x + box.width + pad) - x,
+    height: Math.min(height, box.y + box.height + pad) - y,
   };
 }
 
+function canvasOf(width: number, height: number) {
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const context = canvas.getContext('2d', { willReadFrequently: true });
+  if (!context) throw new NotAnImageError();
+  return { canvas, context };
+}
+
 /**
- * A picture as a band logo: its plain margins trimmed, so the logo itself fills the space it
- * prints in, then scaled down to fit `LOGO_BOX` and saved as a PNG, which keeps a transparent
- * background, as a data URL small enough to sync with the band. A picture still too big at that
- * size is made smaller, and then tried as a JPEG on white.
+ * A picture as a band logo, as a PNG data URL small enough to sync with the band: its plain
+ * margins (white or transparent) trimmed, so the logo itself fills the space it prints in, at the
+ * picture's own resolution and with its transparency. A logo too big to keep at full size is
+ * scaled down only as far as it needs; a JPEG on white is the last resort.
  */
 export async function readLogo(file: Blob): Promise<string> {
   const image = await loadImage(file);
-  if (!image.naturalWidth || !image.naturalHeight) throw new NotAnImageError();
-  const canvas = document.createElement('canvas');
-  const context = canvas.getContext('2d', { willReadFrequently: true });
-  if (!context) throw new NotAnImageError();
-  const crop = trimmedBox(image, context);
+  const natural = { width: image.naturalWidth, height: image.naturalHeight };
+  if (!natural.width || !natural.height) throw new NotAnImageError();
+  const longest = Math.max(natural.width, natural.height);
+  const size =
+    file.type === 'image/svg+xml'
+      ? {
+          width: Math.max(1, Math.round((natural.width * SVG_SIDE) / longest)),
+          height: Math.max(1, Math.round((natural.height * SVG_SIDE) / longest)),
+        }
+      : fitWithin(natural);
 
-  const draw = (scale: number, background?: string) => {
-    const size = fitWithin(crop, {
-      width: LOGO_BOX.width * scale,
-      height: LOGO_BOX.height * scale,
-    });
-    canvas.width = size.width;
-    canvas.height = size.height;
-    context.clearRect(0, 0, size.width, size.height);
-    if (background) {
-      context.fillStyle = background;
-      context.fillRect(0, 0, size.width, size.height);
+  // The whole picture, at the size it's kept at.
+  const whole = canvasOf(size.width, size.height);
+  whole.context.drawImage(image, 0, 0, size.width, size.height);
+  let crop: Box = { x: 0, y: 0, ...size };
+  try {
+    const found = contentBounds(
+      whole.context.getImageData(0, 0, size.width, size.height).data,
+      size.width,
+      size.height,
+    );
+    // A pixel of margin is kept, so antialiased edges aren't cut.
+    if (found) crop = padBox(found, 1, size.width, size.height);
+  } catch {
+    // Some pictures can't be read back (an SVG with outside images, say): kept whole.
+  }
+
+  const encode = (scale: number, type: 'image/png' | 'image/jpeg') => {
+    const out = canvasOf(
+      Math.max(1, Math.round(crop.width * scale)),
+      Math.max(1, Math.round(crop.height * scale)),
+    );
+    if (type === 'image/jpeg') {
+      out.context.fillStyle = '#ffffff';
+      out.context.fillRect(0, 0, out.canvas.width, out.canvas.height);
     }
-    context.drawImage(
-      image,
+    out.context.drawImage(
+      whole.canvas,
       crop.x,
       crop.y,
       crop.width,
       crop.height,
       0,
       0,
-      size.width,
-      size.height,
+      out.canvas.width,
+      out.canvas.height,
     );
+    return out.canvas.toDataURL(type, 0.9);
   };
+  const fits = (url: string, type: string) =>
+    url.startsWith(`data:${type};`) && url.length <= MAX_LOGO_LENGTH;
 
-  for (const scale of [1, 0.75, 0.5]) {
-    draw(scale);
-    const png = canvas.toDataURL('image/png');
-    if (png.startsWith('data:image/png') && png.length <= MAX_LOGO_LENGTH) return png;
+  // A PNG's size goes roughly with its area: each try scales to what should fit, with room.
+  let scale = 1;
+  for (let attempt = 0; attempt < 6; attempt += 1) {
+    const png = encode(scale, 'image/png');
+    if (fits(png, 'image/png')) return png;
+    scale *= Math.min(0.9, Math.sqrt(MAX_LOGO_LENGTH / png.length) * 0.95);
   }
-  draw(0.75, '#ffffff');
-  const jpeg = canvas.toDataURL('image/jpeg', 0.85);
-  if (jpeg.startsWith('data:image/jpeg') && jpeg.length <= MAX_LOGO_LENGTH) return jpeg;
+  const jpeg = encode(Math.max(scale, 0.25), 'image/jpeg');
+  if (fits(jpeg, 'image/jpeg')) return jpeg;
   throw new LogoTooBigError();
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { contentBounds, fitWithin } from './logoImage';
+import { contentBounds, fitWithin, padBox } from './logoImage';
 
 /** A `width`×`height` picture of `background`, with `content` painted over the box `at`. */
 function picture(
@@ -55,9 +55,29 @@ describe('contentBounds', () => {
 });
 
 describe('fitWithin', () => {
-  it('scales a picture down to fit, keeping its shape, and never up', () => {
-    expect(fitWithin({ width: 2000, height: 1000 })).toEqual({ width: 1000, height: 500 });
-    expect(fitWithin({ width: 8000, height: 800 })).toEqual({ width: 2000, height: 200 });
-    expect(fitWithin({ width: 100, height: 50 })).toEqual({ width: 100, height: 50 });
+  it('keeps a logo’s own resolution, scaling only very large pictures down', () => {
+    expect(fitWithin({ width: 1964, height: 1155 })).toEqual({ width: 1964, height: 1155 });
+    expect(fitWithin({ width: 8000, height: 6000 })).toEqual({ width: 4000, height: 3000 });
+    expect(fitWithin({ width: 2000, height: 1000 }, { width: 500, height: 500 })).toEqual({
+      width: 500,
+      height: 250,
+    });
+  });
+});
+
+describe('padBox', () => {
+  it('grows a box by a few pixels, staying inside the picture', () => {
+    expect(padBox({ x: 5, y: 5, width: 10, height: 10 }, 1, 100, 100)).toEqual({
+      x: 4,
+      y: 4,
+      width: 12,
+      height: 12,
+    });
+    expect(padBox({ x: 0, y: 2, width: 100, height: 8 }, 1, 100, 10)).toEqual({
+      x: 0,
+      y: 1,
+      width: 100,
+      height: 9,
+    });
   });
 });
