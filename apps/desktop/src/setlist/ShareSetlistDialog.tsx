@@ -1,12 +1,29 @@
 import type { Gig, Song, Venue } from '@setlist/core';
 import { Link2, ListMusic } from 'lucide-react';
+import { useState } from 'react';
 import { Modal } from '../components/Modal';
 import type { Sharing } from '../sharing/sharing';
 import { CopyForWhatsApp } from './CopyForWhatsApp';
 import { PrintSetlist } from './PrintSetlist';
+import { DEFAULT_PRINT_DETAILS, type PrintDetails } from './setlistPdf';
 import { ShareImage } from './ShareImage';
 import { ShareTile } from './ShareTile';
 import type { BlockWithEntries } from './useGigSetlist';
+
+const DETAILS_KEY = 'setlist-maker:print-details';
+
+/** The details this device prints beside each song, as chosen last time. Storage may be off. */
+function savedDetails(): PrintDetails {
+  try {
+    const saved = JSON.parse(localStorage.getItem(DETAILS_KEY) ?? 'null') as Partial<PrintDetails>;
+    return {
+      bpm: typeof saved?.bpm === 'boolean' ? saved.bpm : DEFAULT_PRINT_DETAILS.bpm,
+      key: typeof saved?.key === 'boolean' ? saved.key : DEFAULT_PRINT_DETAILS.key,
+    };
+  } catch {
+    return DEFAULT_PRINT_DETAILS;
+  }
+}
 
 /**
  * Every way to get the gig's setlist out, in one place: the share link, WhatsApp text, the
@@ -17,6 +34,7 @@ import type { BlockWithEntries } from './useGigSetlist';
  */
 export function ShareSetlistDialog({
   bandName,
+  bandLogo,
   gig,
   venue,
   blocks,
@@ -30,6 +48,8 @@ export function ShareSetlistDialog({
   onClose,
 }: {
   bandName: string;
+  /** Prints at the top of the PDF instead of the band's name. */
+  bandLogo?: string | null;
   gig: Gig;
   venue: Venue | null;
   blocks: readonly BlockWithEntries[];
@@ -43,6 +63,17 @@ export function ShareSetlistDialog({
   onOpenPlaylist: () => void;
   onClose: () => void;
 }) {
+  const [details, setDetails] = useState(savedDetails);
+  const choose = (change: Partial<PrintDetails>) => {
+    const next = { ...details, ...change };
+    setDetails(next);
+    try {
+      localStorage.setItem(DETAILS_KEY, JSON.stringify(next));
+    } catch {
+      // Without storage the choice lasts until the dialog closes.
+    }
+  };
+
   return (
     <Modal
       title={rehearsal ? 'Compartir el orden de ensayo' : 'Compartir el setlist'}
@@ -79,6 +110,8 @@ export function ShareSetlistDialog({
         />
         <PrintSetlist
           bandName={bandName}
+          logo={bandLogo}
+          details={details}
           gig={gig}
           blocks={blocks}
           songsById={songsById}
@@ -93,6 +126,25 @@ export function ShareSetlistDialog({
           />
         )}
       </div>
+      <fieldset className="print-details">
+        <legend>Al imprimir, junto a cada canción:</legend>
+        <label>
+          <input
+            type="checkbox"
+            checked={details.key}
+            onChange={(e) => choose({ key: e.target.checked })}
+          />
+          Tono
+        </label>
+        <label>
+          <input
+            type="checkbox"
+            checked={details.bpm}
+            onChange={(e) => choose({ bpm: e.target.checked })}
+          />
+          BPM
+        </label>
+      </fieldset>
       <div className="modal__actions">
         <button type="button" className="sm-button" onClick={onClose}>
           Cerrar

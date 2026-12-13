@@ -4,13 +4,22 @@ import { createGig, createMemoryRepository, markGigPlayed } from '@setlist/stora
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { saveFile } from '../setlist/saveFile';
+import { makeSetlistPdf } from '../setlist/setlistPdf';
 import { WorkspaceContextProvider } from '../storage/WorkspaceProvider';
 import { ensureBand, type Workspace } from '../storage/workspace';
 import { GigSetlistPage } from './GigSetlistPage';
 import { GigsPage } from './GigsPage';
 
 afterEach(cleanup);
+
+// Real, but watched: what the printed setlist is made with.
+vi.mock('../setlist/setlistPdf', async (importOriginal) => {
+  const original = await importOriginal<typeof import('../setlist/setlistPdf')>();
+  return { ...original, makeSetlistPdf: vi.fn(original.makeSetlistPdf) };
+});
+vi.mock('../setlist/saveFile', () => ({ saveFile: vi.fn(async () => 'Guardado') }));
 
 /** Opens a gig's setlist page, with three songs in the library. */
 /**
@@ -21,9 +30,15 @@ async function setup({
   history = [] as string[],
   date = '2026-10-23',
   before = {} as Record<string, string>,
+  logo = null as string | null,
 } = {}) {
   const repository = createMemoryRepository();
-  const workspace: Workspace = { repository, band: await ensureBand(repository), persistent: true };
+  const band = await ensureBand(repository);
+  const workspace: Workspace = {
+    repository,
+    band: logo ? await repository.bands.update(band.id, { logo }) : band,
+    persistent: true,
+  };
   const bandId = workspace.band.id;
   const venue = await repository.venues.create({ bandId, name: 'The Cavern', city: 'Liverpool' });
   const { gig } = await createGig(repository, {
@@ -181,6 +196,29 @@ describe('GigSetlistPage', () => {
     ).toEqual(['WhatsApp', 'Descargar imagen', 'Imprimir', 'Cerrar']);
     await user.click(dialog().getByRole('button', { name: 'Cerrar' }));
     expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('prints with the band’s logo and the details chosen, remembered for next time', async () => {
+    const logo = 'data:image/png;base64,iVBORw0KGgo=';
+    const { user } = await setup({ logo });
+    await user.click(library().getByRole('button', { name: 'Agregar Basurita' }));
+    await waitFor(() => expect(songsIn('Set 1')).toEqual(['Basurita']));
+
+    await user.click(header().getByRole('button', { name: 'Compartir' }));
+    // BPM by default; the key when asked.
+    expect(dialog().getByRole('checkbox', { name: 'BPM' })).toHaveProperty('checked', true);
+    await user.click(dialog().getByRole('checkbox', { name: 'Tono' }));
+    await user.click(dialog().getByRole('button', { name: 'Imprimir' }));
+    await waitFor(() => expect(vi.mocked(saveFile)).toHaveBeenCalled());
+    expect(vi.mocked(makeSetlistPdf).mock.lastCall![0]).toMatchObject({
+      logo,
+      details: { key: true, bpm: true },
+    });
+
+    await user.click(dialog().getByRole('button', { name: 'Cerrar' }));
+    await user.click(header().getByRole('button', { name: 'Compartir' }));
+    expect(dialog().getByRole('checkbox', { name: 'Tono' })).toHaveProperty('checked', true);
+    localStorage.clear();
   });
 
   it('copies the setlist as WhatsApp text', async () => {
@@ -429,6 +467,72 @@ describe('GigSetlistPage', () => {
     await user.click(rehearsal.getByRole('button', { name: /^Basurita/ }));
     await user.click(open().getByRole('button', { name: 'Editar canción' }));
     expect(screen.getByRole('dialog', { name: 'Editar canción' })).toBeTruthy();
+  });
+
+  it("keeps links to a song's lyrics, chords and videos, picked from searches", async () => {
+    const { user, workspace } = await setup({ date: localDateString() });
+    for (const title of ['Basurita', 'Untimed']) {
+      await user.click(library().getByRole('button', { name: `Agregar ${title}` }));
+    }
+    await waitFor(() => expect(songsIn('Set 1')).toHaveLength(2));
+    await user.click(screen.getByRole('button', { name: 'Orden de ensayo' }));
+    await user.click(screen.getByRole('button', { name: /^Basurita/ }));
+    const open = () => within(document.querySelector<HTMLElement>('.song-panel')!);
+    expect(
+      open().getByText('Sin enlaces. Agrega la letra, los acordes o un video en Editar canción.'),
+    ).toBeTruthy();
+    await user.click(open().getByRole('button', { name: 'Editar canción' }));
+
+    // Searches open outside the app, for the song as typed.
+    expect(
+      dialog().getByRole('link', { name: 'Buscar letra de Basurita' }).getAttribute('href'),
+    ).toBe('https://www.google.com/search?q=Basurita%201280%20Almas%20letra');
+    expect(
+      dialog().getByRole('link', { name: 'Buscar video de Basurita' }).getAttribute('href'),
+    ).toBe('https://www.youtube.com/results?search_query=Basurita%201280%20Almas');
+
+    // A pasted link from a known site picks its kind.
+    const url = dialog().getByRole('textbox', { name: 'Enlace' });
+    await user.type(url, 'www.cifraclub.com/1280-almas/basurita/');
+    expect(
+      (dialog().getByRole('combobox', { name: 'Tipo de enlace' }) as HTMLSelectElement).value,
+    ).toBe('chords');
+    await user.click(dialog().getByRole('button', { name: 'Agregar' }));
+    await user.type(url, 'https://youtu.be/dQw4w9WgXcQ{Enter}');
+    expect(dialog().getByRole('button', { name: 'Quitar enlace: Video, youtu.be' })).toBeTruthy();
+
+    // Something that isn't a link says so, and a repeated one too.
+    await user.type(url, 'no es un enlace');
+    await user.click(dialog().getByRole('button', { name: 'Agregar' }));
+    expect(dialog().getByText(/^Pega un enlace completo/)).toBeTruthy();
+    await user.clear(url);
+    await user.type(url, 'https://youtu.be/dQw4w9WgXcQ{Enter}');
+    expect(dialog().getByText('Ese enlace ya está en la lista')).toBeTruthy();
+
+    // One pasted but not added is kept on save.
+    await user.clear(url);
+    await user.selectOptions(dialog().getByRole('combobox', { name: 'Tipo de enlace' }), 'lyrics');
+    await user.type(url, 'https://www.example.com/basurita-letra');
+    await user.click(dialog().getByRole('button', { name: 'Guardar cambios' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    const [song] = await workspace.repository.songs.list({ title: 'Basurita' });
+    expect(song!.links).toEqual([
+      { kind: 'chords', url: 'https://www.cifraclub.com/1280-almas/basurita/' },
+      { kind: 'video', url: 'https://youtu.be/dQw4w9WgXcQ' },
+      { kind: 'lyrics', url: 'https://www.example.com/basurita-letra' },
+    ]);
+
+    // The opened song lists them: pages open outside the app, and videos play in it.
+    const chords = await waitFor(() => open().getByRole('link', { name: /^Acordes/ }));
+    expect(chords.getAttribute('href')).toBe('https://www.cifraclub.com/1280-almas/basurita/');
+    expect(chords.getAttribute('target')).toBe('_blank');
+    expect(open().queryByTitle('Video de YouTube: Basurita')).toBeNull();
+    await user.click(open().getByRole('button', { name: /^Video/ }));
+    expect(open().getByTitle('Video de YouTube: Basurita').getAttribute('src')).toBe(
+      'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?autoplay=1',
+    );
+    await user.click(open().getByRole('button', { name: /^Video/, pressed: true }));
+    expect(open().queryByTitle('Video de YouTube: Basurita')).toBeNull();
   });
 
   it('flags songs to rehearse first, at the top of the rehearsal order, undoably', async () => {

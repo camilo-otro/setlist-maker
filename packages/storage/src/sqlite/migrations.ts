@@ -244,6 +244,17 @@ export const MIGRATIONS: readonly Migration[] = [
       `ALTER TABLE "set_entries" ADD COLUMN "rehearse_first" INTEGER NOT NULL DEFAULT 0`,
     ],
   },
+  {
+    version: 11,
+    name: "Add a song's links to lyrics, chords and videos",
+    // A JSON list, like songs' tags.
+    statements: [`ALTER TABLE "songs" ADD COLUMN "links" TEXT NOT NULL DEFAULT '[]'`],
+  },
+  {
+    version: 12,
+    name: "Add the band's logo",
+    statements: [`ALTER TABLE "bands" ADD COLUMN "logo" TEXT`],
+  },
 ];
 
 /**

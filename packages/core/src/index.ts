@@ -24,4 +24,5 @@ export * from './schemas/suggestion';
 export * from './songStats';
 export * from './suggestions';
 export * from './youtube';
+export * from './songLinks';
 export * from './cloneSetlist';

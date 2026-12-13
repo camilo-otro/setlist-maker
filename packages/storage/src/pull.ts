@@ -52,7 +52,10 @@ function changesContent(table: TableName, local: StoredRow, remote: StoredRow): 
 function fromServer(table: TableName, row: Record<string, unknown>): StoredRow | null {
   const values = Object.fromEntries(
     fieldsOf(table).map((field) => {
-      const value = row[snakeCase(field)] ?? null;
+      // A column the server doesn't send yet (its migration hasn't run) takes the schema's
+      // default, as rows saved before the field existed do, rather than making the row unreadable.
+      const column = snakeCase(field);
+      const value = column in row ? (row[column] ?? null) : undefined;
       return [
         field,
         TIMESTAMP_FIELDS.has(field) && typeof value === 'string'

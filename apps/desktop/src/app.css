@@ -1646,6 +1646,65 @@ body {
   font-size: 1rem;
 }
 
+/* The band's logo (band/BandLogo.tsx), on white like the paper it prints on. */
+.band-logo {
+  margin: 0 0 24px;
+  padding: 14px 16px;
+  border: 1px solid var(--sm-border);
+  border-radius: 12px;
+  background: var(--sm-surface);
+}
+
+.band-logo__title {
+  margin: 0 0 6px;
+  font-size: 1rem;
+}
+
+.band-logo p {
+  margin: 0 0 10px;
+}
+
+.band-logo__image {
+  display: block;
+  max-width: min(100%, 320px);
+  max-height: 96px;
+  margin: 0 0 10px;
+  padding: 8px;
+  border-radius: var(--sm-radius);
+  background: #fff;
+  object-fit: contain;
+}
+
+.band-logo__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* What prints beside each song (setlist/ShareSetlistDialog.tsx). */
+.print-details {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 16px;
+  margin: 12px 0 0;
+  padding: 0;
+  border: 0;
+  font-size: 0.875rem;
+}
+
+.print-details legend {
+  float: left;
+  padding: 0;
+  color: var(--sm-text-muted);
+}
+
+.print-details label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
 .account-section p {
   margin: 0 0 12px;
 }
@@ -3121,6 +3180,102 @@ body {
 
 .song-form__link {
   justify-self: start;
+}
+
+/* A song's links to its lyrics, chords and videos: in the opened song, its details and its form. */
+.song-links {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.song-links__item {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.song-links__open {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 36px;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: var(--sm-radius);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.song-links__open:hover,
+.song-links__open[aria-pressed='true'] {
+  background: var(--sm-hover);
+}
+
+.song-links__open > svg:first-child {
+  flex: none;
+  color: var(--sm-accent-text);
+}
+
+.song-links__kind {
+  flex: none;
+  font-weight: 600;
+}
+
+.song-links__site {
+  overflow: hidden;
+  color: var(--sm-text-muted);
+  font-size: 0.8125rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.song-links__action {
+  flex: none;
+  margin-left: auto;
+  color: var(--sm-text-muted);
+}
+
+.song-links--editing {
+  margin-bottom: 4px;
+}
+
+.song-links__add {
+  display: flex;
+  gap: 6px;
+}
+
+.song-links__add select {
+  flex: none;
+  width: auto;
+}
+
+.song-links__add input {
+  flex: 1;
+  min-width: 0;
+}
+
+.song-links__search {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  margin: 4px 0 0;
+  font-size: 0.8125rem;
+}
+
+.song-links__search-link {
+  color: var(--sm-accent-text);
+  font-weight: 600;
 }
 
 /* A suggestion's link, to send bandmates straight to it. */

@@ -1,5 +1,6 @@
 import type { SetEntry, Song } from '@setlist/core';
 import { Link2, Pencil } from 'lucide-react';
+import { SongLinks } from '../components/SongLinks';
 import { SongTags } from '../components/SongTags';
 import { SpotifyLink } from '../components/SpotifyLink';
 import { useWorkspace } from '../storage/WorkspaceProvider';
@@ -10,7 +11,7 @@ export const songPanelId = (entryId: string) => `song-panel-${entryId}`;
 
 /**
  * A setlist song opened for rehearsal: its notes, the gig's note for it, tuning, tags and
- * history, and Spotify's player. It only exists while open, so the player loads when someone
+ * history, the band's links to its lyrics, chords and videos, and Spotify's player. It only exists while open, so the player loads when someone
  * opens the song and stops when they close it or open another (ADR 0003).
  */
 export function SongPanel({
@@ -59,6 +60,19 @@ export function SongPanel({
         )}
       </dl>
       {song.tags.length > 0 && <SongTags tags={song.tags} missing={missing} />}
+
+      {song.links.length > 0 ? (
+        <section className="song-panel__section">
+          <h4>Enlaces</h4>
+          <SongLinks links={song.links} title={song.title} />
+        </section>
+      ) : (
+        onEditSong && (
+          <p className="muted song-panel__unlinked">
+            Sin enlaces. Agrega la letra, los acordes o un video en Editar canción.
+          </p>
+        )
+      )}
 
       {song.spotifyId ? (
         <div className="song-panel__player">

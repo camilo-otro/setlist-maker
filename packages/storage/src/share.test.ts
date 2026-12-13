@@ -35,6 +35,16 @@ describe('startSharing', () => {
     expect(await repository.outbox.sharedBands()).toEqual([band.id]);
   });
 
+  it('uploads a logo set before sharing, which create_band leaves out', async () => {
+    const { repository, band } = await bandWithData();
+    const logo = 'data:image/png;base64,iVBORw0KGgo=';
+    await repository.bands.update(band.id, { logo });
+    expect(await startSharing(repository, band.id)).toBe(3);
+    const [first] = await repository.outbox.pending(10);
+    expect(first).toMatchObject({ table: 'bands', rowId: band.id, bandId: band.id });
+    expect(first!.fields).toEqual({ logo });
+  });
+
   it('does nothing for a band that is already shared', async () => {
     const { repository, band } = await bandWithData();
     await startSharing(repository, band.id);
