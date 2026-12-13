@@ -154,6 +154,27 @@ describe('layoutSetlistPdf', () => {
     }
   });
 
+  it('keeps key and BPM readable beside long titles, splitting the titles instead', async () => {
+    const long = (i: number) =>
+      `Una canción con un título bastante largo para el escenario ${i + 1}`;
+    const pages = layoutSetlistPdf({
+      ...(await setOf(8, long)),
+      bandName: 'Band',
+      measure,
+      details: { key: true, bpm: true },
+    });
+    const items = pages[0]!.items;
+    const details = items.filter((item) => item.muted && item.align === 'left');
+    expect(details).toHaveLength(8);
+    expect(Math.min(...details.map((item) => item.size))).toBeGreaterThanOrEqual(11);
+    // Every title is split: none prints whole.
+    expect(items.some((item) => item.text === long(0))).toBe(false);
+    const titles = items.filter((item) => item.bold && item.text !== 'Band');
+    expect(titles).toHaveLength(16);
+    expect(Math.min(...titles.map((item) => item.size))).toBeGreaterThan(14);
+    expect(titles.at(-1)!.y).toBeLessThanOrEqual(PAGE.height - PAGE.margin);
+  });
+
   it('prints the details chosen, and makes room for them', async () => {
     const set = await setOf(3, (i) => `A song with a fairly long title ${i + 1}`);
     const layout = (details: { key: boolean; bpm: boolean }) =>
