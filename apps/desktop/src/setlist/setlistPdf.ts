@@ -9,13 +9,18 @@ import type { BlockWithEntries } from './useGigSetlist';
  * draws it.
  */
 
-/** US Letter in PDF points (1/72 inch). */
-export const PAGE = { width: 612, height: 792, margin: 54 };
+/**
+ * US Letter in PDF points (1/72 inch). The header sits close to the top edge (a third of an
+ * inch, which printers still print), leaving the songs more room.
+ */
+export const PAGE = { width: 612, height: 792, margin: 54, top: 24 };
 
 const BAND_SIZE = 30;
 const SUBTITLE_SIZE = 11;
-/** The logo's box: the page's width, and up to this tall (1.25 inches). */
-const LOGO_HEIGHT = 90;
+/** The logo prints half as wide as the page... */
+const LOGO_WIDTH = PAGE.width / 2;
+/** ...unless that makes it taller than this (2.5 inches), as a square or tall logo would. */
+const LOGO_MAX_HEIGHT = 180;
 /** From the subtitle's baseline to the top of the songs. */
 const SONGS_GAP = 34;
 const LINE = 1.5;
@@ -247,10 +252,10 @@ export function layoutSetlistPdf({
 
   // The logo fills its box without stretching, centred; without one, the band's name.
   const logoBox = logo && {
-    width: Math.min(width, (LOGO_HEIGHT * logo.width) / logo.height),
-    height: Math.min(LOGO_HEIGHT, (width * logo.height) / logo.width),
+    width: Math.min(LOGO_WIDTH, (LOGO_MAX_HEIGHT * logo.width) / logo.height),
+    height: Math.min(LOGO_MAX_HEIGHT, (LOGO_WIDTH * logo.height) / logo.width),
   };
-  const subtitleY = PAGE.margin + (logoBox ? logoBox.height : BAND_SIZE) + 22;
+  const subtitleY = PAGE.top + (logoBox ? logoBox.height : BAND_SIZE) + 22;
   const songsTop = subtitleY + SONGS_GAP;
   const songsHeight = PAGE.height - PAGE.margin - songsTop;
   /** Songs a page holds at the smallest size; a longer set goes on as many pages as it needs. */
@@ -264,7 +269,7 @@ export function layoutSetlistPdf({
             {
               text: bandName,
               x: centre,
-              y: PAGE.margin + BAND_SIZE,
+              y: PAGE.top + BAND_SIZE,
               size: sizeToFit(bandName, BAND_SIZE, 16, width, true, measure),
               bold: true,
               muted: false,
@@ -281,7 +286,7 @@ export function layoutSetlistPdf({
         align: 'center',
       },
     ],
-    ...(logoBox && { logo: { x: centre - logoBox.width / 2, y: PAGE.margin, ...logoBox } }),
+    ...(logoBox && { logo: { x: centre - logoBox.width / 2, y: PAGE.top, ...logoBox } }),
   });
 
   // Each set's songs, leaving out deleted ones, with this gig's key and tempo where it has its
