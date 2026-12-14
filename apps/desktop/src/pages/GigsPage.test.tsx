@@ -106,4 +106,26 @@ describe('GigsPage', () => {
     const years = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
     expect(years).toContain('2024');
   });
+
+  it('returns to the list a gig was opened from', async () => {
+    const { user } = await setup(async ({ repository, band }) => {
+      await createGig(repository, { bandId: band.id, title: 'Next month', date: inDays(30) });
+      await createGig(repository, { bandId: band.id, title: 'Last week', date: inDays(-7) });
+    });
+    const selected = () => screen.getByRole('tab', { selected: true }).textContent;
+
+    await user.click(await screen.findByRole('tab', { name: /Pasados/ }));
+    await user.click(screen.getByText('Last week'));
+    await user.click(await screen.findByRole('link', { name: 'Toques' }));
+    await screen.findByRole('tablist');
+    expect(selected()).toMatch(/Pasados/);
+    expect(gigTitles()).toEqual(['Last week']);
+
+    await user.click(screen.getByRole('tab', { name: /Próximos/ }));
+    await user.click(screen.getByText('Next month'));
+    await user.click(await screen.findByRole('link', { name: 'Toques' }));
+    await screen.findByRole('tablist');
+    expect(selected()).toMatch(/Próximos/);
+    expect(gigTitles()).toEqual(['Next month']);
+  });
 });

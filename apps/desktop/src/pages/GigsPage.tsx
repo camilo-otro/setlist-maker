@@ -15,7 +15,7 @@ import {
 import { EmptyState, PageHeader } from '@setlist/ui';
 import { CalendarDays, Clock, MapPin, Plus } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import { useNavigate } from 'react-router';
+import { useNavigate, useSearchParams } from 'react-router';
 import { GigDialog } from '../gigs/GigDialog';
 import { useBandRows } from '../storage/useBandRows';
 import { useMembership } from '../sharing/MembershipProvider';
@@ -85,7 +85,11 @@ function GigRow({
 export function GigsPage() {
   const gigs = useBandRows('gigs');
   const venues = useBandRows('venues');
-  const [tab, setTab] = useState<Tab>('upcoming');
+  // The tab is in the address (`?tab=past`), so going back from a gig returns to the same list.
+  const [params, setParams] = useSearchParams();
+  const tab: Tab = params.get('tab') === 'past' ? 'past' : 'upcoming';
+  const setTab = (value: Tab) =>
+    setParams(value === 'past' ? { tab: 'past' } : {}, { replace: true });
   const [creating, setCreating] = useState(false);
   const navigate = useNavigate();
   const today = localDateString();

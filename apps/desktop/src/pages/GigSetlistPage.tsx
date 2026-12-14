@@ -11,6 +11,7 @@ import {
   songStatistics,
   setDuration,
   setlistWarnings,
+  splitGigs,
   type EntryWarning,
   type SetEntry,
   type Song,
@@ -139,8 +140,10 @@ export function GigSetlistPage() {
   );
   const total = setDuration(allEntries, songsById);
 
+  // Back to the list the gig is in, so browsing past gigs returns to Pasados.
+  const isPast = data ? splitGigs([data.gig], localDateString()).past.length > 0 : false;
   const back = (
-    <Link to="/gigs" className="back-link">
+    <Link to={isPast ? '/gigs?tab=past' : '/gigs'} className="back-link">
       <ArrowLeft size={16} aria-hidden="true" />
       Toques
     </Link>
