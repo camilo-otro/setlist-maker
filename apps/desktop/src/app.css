@@ -1671,7 +1671,9 @@ body {
   margin: 0 0 10px;
   padding: 8px;
   border-radius: var(--sm-radius);
-  background: #fff;
+  /* A checkerboard, as image editors show transparency, so the band sees what's see-through.
+     Light in both themes, like the paper the logo prints on. */
+  background: repeating-conic-gradient(#e2e2e2 0% 25%, #fff 0% 50%) 0 0 / 16px 16px;
   object-fit: contain;
 }
 
