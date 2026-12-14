@@ -7,6 +7,7 @@ import {
   InviteError,
   type Identity,
   type InviteInfo,
+  type Repository,
 } from '@setlist/storage';
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -18,6 +19,7 @@ import type { Sharing } from '../sharing/sharing';
 import { SyncProvider } from '../sharing/SyncProvider';
 import { WorkspaceContextProvider } from '../storage/WorkspaceProvider';
 import { ensureBand, type Workspace } from '../storage/workspace';
+import { openBand } from '../layout/reopen';
 import { LogoTooBigError, readLogo } from './logoImage';
 
 afterEach(cleanup);
@@ -29,17 +31,25 @@ vi.mock('./logoImage', async (importOriginal) => ({
 }));
 const LOGO = 'data:image/png;base64,iVBORw0KGgo=';
 
+// Opening another band reloads the app; the tests only check which band was asked for.
+vi.mock('../layout/reopen', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../layout/reopen')>()),
+  openBand: vi.fn(),
+}));
+
 const ME = '5f0c6d3a-8a52-4f37-9d55-3c0b7f2f6e11';
 const DAVE = '6a1d7e4b-9b63-4048-8e66-4d1c8a3a7f22';
 const VERA = '7b2e8f5c-ac74-4159-9f77-5e2d9b4b8a33';
 
 /** The app on a band that's shared, with me (in `myRole`), Dave and Vera as members. */
 async function setup(
-  { myRole = 'owner', shared = true, path = '/band', overrides = {} } = {} as {
+  { myRole = 'owner', shared = true, path = '/band', overrides = {}, prepare } = {} as {
     myRole?: MemberRole;
     shared?: boolean;
     path?: string;
     overrides?: Partial<Sharing>;
+    /** Adds data before the app shows, e.g. other bands. */
+    prepare?: (repository: Repository) => Promise<void>;
   },
 ) {
   const repository = createMemoryRepository();
@@ -60,6 +70,7 @@ async function setup(
     date: '2026-11-07',
   });
   if (shared) await repository.outbox.shareBand(band.id);
+  await prepare?.(repository);
 
   const identity: Identity = {
     current: async () => ({ userId: ME, displayName: 'Camilo' }),
@@ -493,5 +504,34 @@ describe('Your account', () => {
     await user.click(screen.getByRole('button', { name: 'Enviar código' }));
     expect(screen.getByText('Eso no parece un correo electrónico.')).toBeTruthy();
     expect(calls).toEqual([]);
+  });
+});
+
+describe('Band switcher', () => {
+  it('lists the bands on this device and opens another one', async () => {
+    let otherId = '';
+    const { band, user } = await setup({
+      prepare: async (repository) => {
+        const other = await repository.bands.create({ name: 'Los Otros' });
+        await repository.outbox.shareBand(other.id);
+        otherId = other.id;
+        // An empty band nobody started on, like the one made on first launch, isn't offered.
+        await repository.bands.create({ name: 'Mi banda vacía' });
+      },
+    });
+
+    const list = within(await screen.findByRole('region', { name: 'Tus bandas' }));
+    expect(list.getAllByRole('listitem').map((item) => item.textContent)).toEqual([
+      'Los OtrosAbrir',
+      `${band.name}Abierta`,
+    ]);
+    await user.click(list.getByRole('button', { name: 'Abrir Los Otros' }));
+    expect(vi.mocked(openBand)).toHaveBeenCalledWith(otherId);
+  });
+
+  it('stays out of the way with only one band', async () => {
+    await setup();
+    await waitFor(() => expect(rows()).toHaveLength(3));
+    expect(screen.queryByRole('region', { name: 'Tus bandas' })).toBeNull();
   });
 });

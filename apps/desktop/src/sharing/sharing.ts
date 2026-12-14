@@ -23,6 +23,7 @@ import {
   type SpotifyPlaylists,
   type SignInCleanup,
 } from '@setlist/storage';
+import { chooseBand, chosenBand } from '../storage/chosenBand';
 
 /** The web viewer share links open, unless VITE_VIEWER_URL says otherwise. */
 export const DEFAULT_VIEWER_URL = 'https://setlist.rockthehouse.app/viewer/';
@@ -92,8 +93,18 @@ export function createSharing({
     invites: createInvites({ identity, url, key, viewerUrl }),
     playlists: createSpotifyPlaylists({ identity, url, key }),
     previewInvite: (token) => previewInvite({ url, key }, token),
-    joinBand: (token, displayName) =>
-      joinBand({ repository, identity, url, key, token, displayName }),
-    finishSignIn: (previous) => finishSignIn({ repository, identity, url, key, previous }),
+    async joinBand(token, displayName) {
+      const joined = await joinBand({ repository, identity, url, key, token, displayName });
+      // The app reopens next, on the band just joined.
+      chooseBand(joined.bandId);
+      return joined;
+    },
+    async finishSignIn(previous) {
+      const result = await finishSignIn({ repository, identity, url, key, previous });
+      // Keep a band chosen earlier if it's one of the account's; otherwise the app reopens on the
+      // account's band most recently added to this device, as before there was a choice.
+      if (!result.bandIds.includes(chosenBand() ?? '')) chooseBand(null);
+      return result;
+    },
   };
 }
