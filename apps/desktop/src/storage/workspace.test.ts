@@ -1,6 +1,6 @@
-import { createMemoryRepository } from '@setlist/storage';
+import { createGig, createMemoryRepository } from '@setlist/storage';
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_BAND_NAME, ensureBand, openWorkspace } from './workspace';
+import { DEFAULT_BAND_NAME, ensureBand, openWorkspace, switchableBands } from './workspace';
 
 describe('ensureBand', () => {
   it('creates a band on first launch and reuses it afterwards', async () => {
@@ -25,11 +25,38 @@ describe('ensureBand', () => {
     expect((await ensureBand(repository)).id).toBe(solo.id);
   });
 
+  it('opens on the band chosen in the switcher, if it is still on the device', async () => {
+    const repository = createMemoryRepository();
+    const solo = await ensureBand(repository);
+    const joined = await repository.bands.create({ name: 'Joined band' });
+    await repository.outbox.shareBand(joined.id);
+
+    expect((await ensureBand(repository, solo.id)).id).toBe(solo.id);
+    expect((await ensureBand(repository, 'gone')).id).toBe(joined.id);
+    expect((await ensureBand(repository, null)).id).toBe(joined.id);
+  });
+
   it('never creates two bands when called at the same time', async () => {
     const repository = createMemoryRepository();
     const [a, b] = await Promise.all([ensureBand(repository), ensureBand(repository)]);
     expect(a.id).toBe(b.id);
     expect(await repository.bands.list()).toHaveLength(1);
+  });
+});
+
+describe('switchableBands', () => {
+  it('lists the bands by name, leaving out empty ones but never the open one', async () => {
+    const repository = createMemoryRepository();
+    const empty = await ensureBand(repository);
+    const zebra = await repository.bands.create({ name: 'Zebra' });
+    const alpha = await repository.bands.create({ name: 'alpha' });
+    await repository.outbox.shareBand(zebra.id);
+    await createGig(repository, { bandId: alpha.id, title: 'Friday', date: '2026-11-07' });
+
+    const names = async (openId: string) =>
+      (await switchableBands(repository, openId)).map((band) => band.name);
+    expect(await names(zebra.id)).toEqual(['alpha', 'Zebra']);
+    expect(await names(empty.id)).toEqual(['alpha', DEFAULT_BAND_NAME, 'Zebra']);
   });
 });
 

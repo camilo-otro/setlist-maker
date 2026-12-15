@@ -1778,6 +1778,36 @@ body {
   flex: 1;
 }
 
+/* Band page: the bands on this device, for people in more than one. */
+.band-switcher {
+  margin: 0 0 24px;
+}
+
+.band-switcher__title {
+  margin: 0 0 8px;
+  font-size: 1rem;
+}
+
+.band-switcher ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.band-switcher li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  padding: 8px 0;
+  border-top: 1px solid var(--sm-border);
+}
+
+.band-switcher li > span:first-child {
+  flex: 1;
+  font-weight: 600;
+}
+
 /* Web app: a suggestion to install it to the home screen. */
 .install-hint {
   display: flex;

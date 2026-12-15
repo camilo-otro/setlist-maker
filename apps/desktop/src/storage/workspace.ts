@@ -13,6 +13,7 @@ import {
 import { isTauri } from '@tauri-apps/api/core';
 import { createTauriDriver } from './tauriDriver';
 import { createSharing, type Sharing } from '../sharing/sharing';
+import { chosenBand } from './chosenBand';
 import { createTauriIdentityStore } from './tauriIdentityStore';
 
 /** Everything the app needs to read and write data. */
@@ -64,12 +65,15 @@ export function identityFromEnv(
 export const DEFAULT_BAND_NAME = 'Mi banda';
 
 /**
- * The band to show: the one most recently shared or joined on this device, else the first one,
- * creating it on first launch. Runs in a transaction so it never creates two.
+ * The band to show: the one chosen in the band switcher (`preferred`), else the one most recently
+ * shared or joined on this device, else the first one, creating it on first launch. Runs in a
+ * transaction so it never creates two.
  */
-export function ensureBand(repository: Repository): Promise<Band> {
+export function ensureBand(repository: Repository, preferred?: string | null): Promise<Band> {
   return repository.transaction(async (tx) => {
     const bands = await tx.bands.list();
+    const chosen = preferred && bands.find((b) => b.id === preferred);
+    if (chosen) return chosen;
     const shared = await tx.outbox.sharedBands();
     for (const id of [...shared].reverse()) {
       const band = bands.find((b) => b.id === id);
@@ -77,6 +81,21 @@ export function ensureBand(repository: Repository): Promise<Band> {
     }
     return bands[0] ?? tx.bands.create({ name: DEFAULT_BAND_NAME });
   });
+}
+
+/**
+ * The bands to offer in the band switcher, by name: every band on this device apart from ones
+ * nobody started on, like the "Mi banda" made on first launch before joining another band. The
+ * open band is always there.
+ */
+export async function switchableBands(repository: Repository, openId: string): Promise<Band[]> {
+  const bands = await repository.bands.list();
+  const kept = await Promise.all(
+    bands.map(async (band) => band.id === openId || !(await isFresh(repository, band))),
+  );
+  return bands
+    .filter((_, i) => kept[i])
+    .sort((a, b) => a.name.localeCompare(b.name, 'es', { sensitivity: 'base' }));
 }
 
 /** A band nobody has started on: not online, with no songs and no gigs. */
@@ -147,7 +166,7 @@ async function open(): Promise<Workspace> {
   const platform = currentPlatform();
   const { repository, identityStore, persistent, storageNote, storageProtected } =
     await openStorage(platform);
-  const band = await ensureBand(repository);
+  const band = await ensureBand(repository, chosenBand());
   const env = import.meta.env;
   const identity = identityFromEnv(env, identityStore);
   return {
