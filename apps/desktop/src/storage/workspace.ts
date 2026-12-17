@@ -120,8 +120,9 @@ export function currentPlatform(): Platform {
 const STORAGE_NOTES = {
   'other-tab':
     'Setlist Maker está abierto en otra pestaña, así que los cambios aquí no se guardan. Cierra esta pestaña.',
+  // Often the browser inside another app, like WhatsApp's on iPhone, which opens invite links.
   unsupported:
-    'Este navegador no puede guardar los datos de la app, así que los cambios aquí no se guardan.',
+    'Este navegador no puede guardar los datos de la app, así que los cambios aquí no se guardan. Si abriste el enlace desde WhatsApp u otra app, ábrelo en Safari o Chrome.',
 } as const;
 
 /** Storage for each platform. The preview keeps data and sign-in in memory. */
@@ -162,23 +163,34 @@ async function openStorage(platform: Platform): Promise<{
   };
 }
 
-async function open(): Promise<Workspace> {
+/** What stays the same whichever band is open: storage, the sign-in and the catalog. */
+type Device = Omit<Workspace, 'band' | 'fresh' | 'sharing'>;
+
+async function openDevice(): Promise<Device> {
   const platform = currentPlatform();
   const { repository, identityStore, persistent, storageNote, storageProtected } =
     await openStorage(platform);
-  const band = await ensureBand(repository, chosenBand());
   const env = import.meta.env;
-  const identity = identityFromEnv(env, identityStore);
   return {
     repository,
-    band,
     persistent,
     storageNote,
     platform,
     storageProtected,
-    fresh: await isFresh(repository, band),
     catalog: catalogFromEnv(env),
-    identity,
+    identity: identityFromEnv(env, identityStore),
+  };
+}
+
+/** The workspace on the band to show (see `ensureBand`), on storage that's already open. */
+async function onBand(device: Device): Promise<Workspace> {
+  const { repository, identity } = device;
+  const band = await ensureBand(repository, chosenBand());
+  const env = import.meta.env;
+  return {
+    ...device,
+    band,
+    fresh: await isFresh(repository, band),
     sharing:
       identity &&
       createSharing({
@@ -192,10 +204,24 @@ async function open(): Promise<Workspace> {
   };
 }
 
+let device: Promise<Device> | undefined;
 let opening: Promise<Workspace> | undefined;
 
 /** Opens storage once per app run, however many times it's called. */
 export function openWorkspace(): Promise<Workspace> {
-  opening ??= open();
+  device ??= openDevice();
+  opening ??= device.then(onBand);
+  return opening;
+}
+
+/**
+ * Opens the workspace again, on the band to show now: after joining a band, signing in or
+ * choosing another band. Storage stays open, and the page isn't reloaded: when the browser keeps
+ * the data only in memory (a second tab, private browsing, a browser without the storage it
+ * needs), a reload would lose it, and with it the band just joined.
+ */
+export function reopenWorkspace(): Promise<Workspace> {
+  device ??= openDevice();
+  opening = device.then(onBand);
   return opening;
 }

@@ -43,11 +43,14 @@ async function setup({
   overrides = {},
   identityOverrides = {},
   inLayout = true,
+  storageNote,
 }: {
   path?: string;
   overrides?: Partial<Sharing>;
   identityOverrides?: Partial<Identity>;
   inLayout?: boolean;
+  /** Set when the browser keeps the data only in memory. */
+  storageNote?: string;
 } = {}) {
   const repository = createMemoryRepository();
   const band = await ensureBand(repository);
@@ -100,7 +103,8 @@ async function setup({
   const workspace: Workspace = {
     repository,
     band,
-    persistent: true,
+    persistent: !storageNote,
+    storageNote,
     identity,
     sharing,
     fresh: await isFresh(repository, band),
@@ -130,6 +134,17 @@ async function setup({
 }
 
 describe('Welcome', () => {
+  it('warns when this browser can’t keep the band, as inside WhatsApp on iPhone', async () => {
+    await setup({ storageNote: 'Este navegador no puede guardar los datos de la app.' });
+    expect((await screen.findByRole('status')).textContent).toBe(
+      'Este navegador no puede guardar los datos de la app.',
+    );
+    cleanup();
+    await setup();
+    await screen.findByRole('button', { name: /Voy a crear la banda/ });
+    expect(screen.queryByText(/no puede guardar/)).toBeNull();
+  });
+
   it('walks the leader through naming the band, adding an email and inviting everyone', async () => {
     const { calls, repository, band, user } = await setup();
     await user.click(await screen.findByRole('button', { name: /Voy a crear la banda/ }));

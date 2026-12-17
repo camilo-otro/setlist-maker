@@ -3477,6 +3477,16 @@ body {
   font-size: 0.9rem;
 }
 
+.welcome__notice {
+  margin: 0 0 16px;
+  padding: 10px 12px;
+  border-radius: var(--sm-radius);
+  background: var(--sm-accent-soft);
+  color: var(--sm-accent-text);
+  font-size: 0.875rem;
+  line-height: 1.4;
+}
+
 .welcome__skip {
   font-size: 0.9rem;
 }

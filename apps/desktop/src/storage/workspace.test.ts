@@ -1,6 +1,14 @@
+// @vitest-environment jsdom
 import { createGig, createMemoryRepository } from '@setlist/storage';
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_BAND_NAME, ensureBand, openWorkspace, switchableBands } from './workspace';
+import { chooseBand } from './chosenBand';
+import {
+  DEFAULT_BAND_NAME,
+  ensureBand,
+  openWorkspace,
+  reopenWorkspace,
+  switchableBands,
+} from './workspace';
 
 describe('ensureBand', () => {
   it('creates a band on first launch and reuses it afterwards', async () => {
@@ -66,5 +74,25 @@ describe('openWorkspace', () => {
     expect(workspace.persistent).toBe(false);
     expect(workspace.band.name).toBe(DEFAULT_BAND_NAME);
     expect(await openWorkspace()).toBe(workspace);
+  });
+
+  it('reopens on another band without losing what storage holds in memory', async () => {
+    const first = await openWorkspace();
+    const joined = await first.repository.bands.create({ name: 'Joined band' });
+    await first.repository.outbox.shareBand(joined.id);
+
+    const reopened = await reopenWorkspace();
+    expect(reopened.repository).toBe(first.repository);
+    expect(reopened.band.id).toBe(joined.id);
+    expect(reopened.fresh).toBe(false);
+    expect(await openWorkspace()).toBe(reopened);
+
+    // A band chosen in the switcher wins.
+    chooseBand(first.band.id);
+    try {
+      expect((await reopenWorkspace()).band.id).toBe(first.band.id);
+    } finally {
+      chooseBand(null);
+    }
   });
 });
