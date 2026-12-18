@@ -72,7 +72,7 @@ export function Welcome({
   /** Opens the app again on a band joined or signed in to. */
   reopen?: () => void;
 }) {
-  const { band, sharing } = useWorkspace();
+  const { band, sharing, persistent, storageNote } = useWorkspace();
   const [step, setStep] = useState<Step>(joinLink ? 'join' : 'choose');
   if (!sharing) return null;
 
@@ -207,6 +207,12 @@ export function Welcome({
           <ListMusic size={18} aria-hidden="true" />
           Setlist Maker
         </p>
+        {/* Before anything is set up: a band joined here would be lost when the browser closes. */}
+        {!persistent && storageNote && (
+          <p className="welcome__notice" role="status">
+            {storageNote}
+          </p>
+        )}
         {content}
       </div>
     </main>

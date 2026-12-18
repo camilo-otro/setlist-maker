@@ -7,7 +7,8 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { openWorkspace, type Workspace } from './workspace';
+import { setReopenHandler } from '../layout/reopen';
+import { openWorkspace, reopenWorkspace, type Workspace } from './workspace';
 
 type State =
   | { status: 'loading' }
@@ -62,22 +63,36 @@ function ProvideWorkspace({ workspace, children }: { workspace: Workspace; child
 export function WorkspaceProvider({
   children,
   open = openWorkspace,
+  reopen = reopenWorkspace,
 }: {
   children: ReactNode;
   open?: () => Promise<Workspace>;
+  /** Opens it again on the band to show now (see reopenOnGigs). */
+  reopen?: () => Promise<Workspace>;
 }) {
   const [state, setState] = useState<State>({ status: 'loading' });
+  // How many times the app was reopened on a band: each one opens the workspace again.
+  const [reopened, setReopened] = useState(0);
 
   useEffect(() => {
     let current = true;
-    open().then(
+    (reopened === 0 ? open() : reopen()).then(
       (workspace) => current && setState({ status: 'ready', workspace }),
       (error: unknown) => current && setState({ status: 'error', error }),
     );
     return () => {
       current = false;
     };
-  }, [open]);
+  }, [open, reopen, reopened]);
+
+  // The loading screen replaces the app while it reopens, so every screen starts over on the band.
+  useEffect(() => {
+    setReopenHandler(() => {
+      setState({ status: 'loading' });
+      setReopened((n) => n + 1);
+    });
+    return () => setReopenHandler(null);
+  }, []);
 
   if (state.status === 'loading') {
     return <p className="app-status">Abriendo tu repertorio…</p>;
